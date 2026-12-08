@@ -66,7 +66,7 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 </div><label>Post instructions / notes</label><textarea id="siteNotes"></textarea><div class="actions"><button class="primary" onclick="addSite()">Save site</button></div></div><div class="card"><h3>Registered sites</h3><div id="siteList"></div></div></div>
 <div id="guards" class="pane hidden"><div class="card"><h2>Guard records</h2><div class="formgrid">
 <div><label>Full name *</label><input id="guardName"></div><div><label>Phone number</label><input id="guardPhone" type="tel"></div>
-<div><label>Guard / permit reference (no passport number)</label><input id="guardRef"></div><div><label>Employment status</label><select id="guardStatus"><option>Active</option><option>On leave</option><option>Inactive</option></select></div>
+<div><label>Permit / passport reference</label><input id="guardRef"></div><div><label>Employment status</label><select id="guardStatus"><option>Active</option><option>On leave</option><option>Inactive</option></select></div>
 </div><label>Notes</label><textarea id="guardNotes"></textarea><div class="actions"><button class="primary" onclick="addGuard()">Save guard</button></div></div><div class="card"><h3>Guard list</h3><div id="guardList"></div></div></div>
 <div id="roster" class="pane hidden"><div class="card"><h2>12-hour duty roster</h2><div class="formgrid">
 <div><label>Duty date *</label><input id="rosterDate" type="date"></div><div><label>Shift *</label><select id="rosterShift"><option>Day (7 AM–7 PM)</option><option>Night (7 PM–7 AM)</option></select></div>
@@ -91,7 +91,8 @@ const $=id=>document.getElementById(id);
 let auth=null,db=null,rootRef=null,records={sites:[],guards:[],roster:[],attendance:[],incidents:[]},listeners=[];
 const today=()=>new Date().toISOString().slice(0,10);
 $('rosterDate').value=today();$('attDate').value=today();$('incidentWhen').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
-function cfg(){return JSON.parse(localStorage.getItem('utbOpsFirebaseConfig')||'null')}
+const DEFAULT_FIREBASE_CONFIG = {"apiKey":"AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk","authDomain":"utb-business-hub.firebaseapp.com","databaseURL":"https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app","projectId":"utb-business-hub","appId":"1:571734812380:web:3310a0f4700f68a7a93619"};
+function cfg(){return JSON.parse(localStorage.getItem('utbOpsFirebaseConfig')||'null') || DEFAULT_FIREBASE_CONFIG}
 function showSetup(){ $('setup').classList.remove('hidden');$('login').classList.add('hidden');$('app').classList.add('hidden'); }
 function loadConfigFields(){let c=cfg();if(c)Object.keys(c).forEach(k=>{if($(k))$(k).value=c[k]})}
 function saveConfig(){let c={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),databaseURL:$('databaseURL').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim()};if(Object.values(c).some(x=>!x)){alert('Please fill in all five Firebase settings.');return}localStorage.setItem('utbOpsFirebaseConfig',JSON.stringify(c));initFirebase()}
