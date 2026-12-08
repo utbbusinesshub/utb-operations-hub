@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10243a"><meta name="description" content="UTB Operations Hub">
+<link rel="manifest" href="manifest.webmanifest">
+<title>UTB Operations Hub</title>
+<style>
+:root{--navy:#10243a;--blue:#1e5a85;--bg:#f3f6f9;--line:#dce4ec;--muted:#627487;--white:#fff;--green:#16794b;--red:#b33b3b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#182b3d;font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:white;padding:18px 16px 14px;position:sticky;top:0;z-index:4;box-shadow:0 2px 8px #0002}
+header .sub{font-size:12px;opacity:.8;margin-top:3px}.wrap{max-width:900px;margin:auto;padding:14px}
+nav{display:flex;gap:7px;overflow:auto;padding:10px 0;position:sticky;top:72px;background:var(--bg);z-index:3}
+nav button{white-space:nowrap;border:1px solid var(--line);background:white;border-radius:20px;padding:9px 13px;color:#29445c;font-weight:600}
+nav button.active{background:var(--blue);color:white;border-color:var(--blue)}
+.card{background:white;border:1px solid var(--line);border-radius:13px;padding:14px;margin:10px 0;box-shadow:0 1px 3px #152b4010}
+h2{font-size:19px;margin:4px 0 12px}h3{font-size:15px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{background:#f7fafc;border:1px solid var(--line);border-radius:10px;padding:12px}.stat strong{display:block;font-size:25px;color:var(--navy)}.stat span{font-size:12px;color:var(--muted)}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #cbd6e0;border-radius:9px;background:#fff;font:inherit;color:#182b3d}textarea{min-height:78px;resize:vertical}
+button.primary,.primary{background:var(--blue);color:#fff;border:0;border-radius:9px;padding:11px 15px;font-weight:700}
+button.secondary{background:#eef3f7;color:#25435c;border:1px solid var(--line);border-radius:9px;padding:10px 13px;font-weight:650}
+button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;border-radius:9px;padding:8px 10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.item{padding:11px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.meta{font-size:12px;color:var(--muted);margin-top:3px}
+.badge{display:inline-block;background:#eaf1f6;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700;color:#31536e}
+.notice{padding:11px;border-radius:9px;background:#fff8e7;border:1px solid #f0dfb5;color:#75581a;font-size:13px}
+.ok{background:#eaf7ef;border-color:#b9dfc6;color:#17633b}.hidden{display:none!important}.muted{color:var(--muted);font-size:13px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#login{max-width:520px;margin:22px auto}.small{font-size:12px}.empty{padding:20px;text-align:center;color:var(--muted)}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}}
+</style>
+</head>
+<body>
+<header><div class="row"><div><b>UTB OPERATIONS HUB</b><div class="sub">Site • Guard • Deployment • Attendance • Incidents</div></div><span id="connection" class="badge">Not connected</span></div></header>
+<div class="wrap">
+<section id="setup" class="card">
+<h2>Connect your company database</h2>
+<div class="notice">Enter the Firebase Web App settings from your existing <b>utb-business-hub</b> project. These settings identify the project; your password is never stored here. Do not enter a service-account key.</div>
+<div class="formgrid">
+<div><label>API Key</label><input id="apiKey" autocomplete="off"></div>
+<div><label>Auth Domain</label><input id="authDomain" placeholder="your-project.firebaseapp.com"></div>
+<div><label>Database URL</label><input id="databaseURL" placeholder="https://...firebasedatabase.app"></div>
+<div><label>Project ID</label><input id="projectId" placeholder="your-project-id"></div>
+<div><label>App ID</label><input id="appId" autocomplete="off"></div>
+</div>
+<div class="actions"><button class="primary" onclick="saveConfig()">Save settings and load sign-in</button></div>
+<p class="muted">Find these values in Firebase Console → Project settings → General → Your apps → SDK setup and configuration.</p>
+</section>
+<section id="login" class="card hidden">
+<h2>Team sign-in</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password">
+<div class="actions"><button class="primary" onclick="signIn()">Sign in</button><button class="secondary" onclick="showSetup()">Database settings</button></div><p id="loginMsg" class="muted"></p>
+</section>
+<section id="app" class="hidden">
+<div class="row"><div class="muted" id="userLabel"></div><button class="secondary" onclick="signOut()">Sign out</button></div>
+<nav id="tabs">
+<button class="active" data-tab="dashboard">Overview</button><button data-tab="sites">Sites</button><button data-tab="guards">Guards</button><button data-tab="roster">Roster</button><button data-tab="attendance">Attendance</button><button data-tab="incidents">Incidents</button>
+</nav>
+<div id="dashboard" class="pane">
+<div class="card"><h2>Operations overview</h2><div class="grid">
+<div class="stat"><strong id="nSites">0</strong><span>Active sites</span></div><div class="stat"><strong id="nGuards">0</strong><span>Active guards</span></div><div class="stat"><strong id="nRoster">0</strong><span>Roster entries</span></div><div class="stat"><strong id="nIncidents">0</strong><span>Incident reports</span></div></div></div>
+<div class="card"><h3>Today's deployment</h3><div id="todayRoster" class="muted">No deployment recorded for today.</div></div>
+<div class="card"><h3>Important operating note</h3><p class="muted">Use one roster entry per guard per shift. Select Day (7:00 AM–7:00 PM) or Night (7:00 PM–7:00 AM). Confirm actual site-specific reporting times before publishing a roster.</p></div>
+</div>
+<div id="sites" class="pane hidden"><div class="card"><h2>Site management</h2><div class="formgrid">
+<div><label>Site / client name *</label><input id="siteName"></div><div><label>Site address</label><input id="siteAddress"></div>
+<div><label>Client contact / PIC</label><input id="sitePIC"></div><div><label>Contact number</label><input id="sitePhone"></div>
+<div><label>Required guards per 12-hour shift</label><input id="siteRequired" type="number" min="0" value="1"></div><div><label>Status</label><select id="siteStatus"><option>Active</option><option>Pending</option><option>Inactive</option></select></div>
+</div><label>Post instructions / notes</label><textarea id="siteNotes"></textarea><div class="actions"><button class="primary" onclick="addSite()">Save site</button></div></div><div class="card"><h3>Registered sites</h3><div id="siteList"></div></div></div>
+<div id="guards" class="pane hidden"><div class="card"><h2>Guard records</h2><div class="formgrid">
+<div><label>Full name *</label><input id="guardName"></div><div><label>Phone number</label><input id="guardPhone" type="tel"></div>
+<div><label>Guard / permit reference (no passport number)</label><input id="guardRef"></div><div><label>Employment status</label><select id="guardStatus"><option>Active</option><option>On leave</option><option>Inactive</option></select></div>
+</div><label>Notes</label><textarea id="guardNotes"></textarea><div class="actions"><button class="primary" onclick="addGuard()">Save guard</button></div></div><div class="card"><h3>Guard list</h3><div id="guardList"></div></div></div>
+<div id="roster" class="pane hidden"><div class="card"><h2>12-hour duty roster</h2><div class="formgrid">
+<div><label>Duty date *</label><input id="rosterDate" type="date"></div><div><label>Shift *</label><select id="rosterShift"><option>Day (7 AM–7 PM)</option><option>Night (7 PM–7 AM)</option></select></div>
+<div><label>Site *</label><select id="rosterSite"></select></div><div><label>Guard *</label><select id="rosterGuard"></select></div>
+</div><label>Post / position</label><input id="rosterPost" placeholder="e.g. Main gate / Patrol"><div class="actions"><button class="primary" onclick="addRoster()">Add to roster</button></div></div><div class="card"><h3>Roster records</h3><div id="rosterList"></div></div></div>
+<div id="attendance" class="pane hidden"><div class="card"><h2>Attendance register</h2><div class="formgrid">
+<div><label>Date *</label><input id="attDate" type="date"></div><div><label>Roster assignment *</label><select id="attRoster"></select></div>
+<div><label>Attendance status *</label><select id="attStatus"><option>Present</option><option>Absent</option><option>Late</option><option>Medical leave (MC)</option><option>Annual leave</option><option>Relief deployed</option></select></div><div><label>Remarks</label><input id="attRemarks"></div>
+</div><div class="actions"><button class="primary" onclick="addAttendance()">Save attendance</button></div></div><div class="card"><h3>Attendance history</h3><div id="attendanceList"></div></div></div>
+<div id="incidents" class="pane hidden"><div class="card"><h2>Incident report</h2><div class="formgrid">
+<div><label>Date and time *</label><input id="incidentWhen" type="datetime-local"></div><div><label>Site *</label><select id="incidentSite"></select></div>
+<div><label>Reported by</label><input id="incidentBy"></div><div><label>Incident category</label><select id="incidentType"><option>Security breach</option><option>Access control</option><option>Property damage</option><option>Medical emergency</option><option>Fire / safety</option><option>Other</option></select></div>
+</div><label>Incident details *</label><textarea id="incidentDetails"></textarea><label>Action taken / escalation</label><textarea id="incidentAction"></textarea><div class="actions"><button class="primary" onclick="addIncident()">Submit incident</button></div></div><div class="card"><h3>Incident log</h3><div id="incidentList"></div></div></div>
+</section>
+<footer class="muted small" style="padding:18px 4px">UTB Operations Hub v1.0 • Team access is controlled by your Firebase database rules. Keep guard identity documents and sensitive personal data out of free-text notes.</footer>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let auth=null,db=null,rootRef=null,records={sites:[],guards:[],roster:[],attendance:[],incidents:[]},listeners=[];
+const today=()=>new Date().toISOString().slice(0,10);
+$('rosterDate').value=today();$('attDate').value=today();$('incidentWhen').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+function cfg(){return JSON.parse(localStorage.getItem('utbOpsFirebaseConfig')||'null')}
+function showSetup(){ $('setup').classList.remove('hidden');$('login').classList.add('hidden');$('app').classList.add('hidden'); }
+function loadConfigFields(){let c=cfg();if(c)Object.keys(c).forEach(k=>{if($(k))$(k).value=c[k]})}
+function saveConfig(){let c={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),databaseURL:$('databaseURL').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim()};if(Object.values(c).some(x=>!x)){alert('Please fill in all five Firebase settings.');return}localStorage.setItem('utbOpsFirebaseConfig',JSON.stringify(c));initFirebase()}
+function initFirebase(){try{let c=cfg();if(!c){showSetup();return}if(!firebase.apps.length)firebase.initializeApp(c);auth=firebase.auth();db=firebase.database();$('setup').classList.add('hidden');$('login').classList.remove('hidden');$('connection').textContent='Ready for sign-in';$('connection').style.background='#eaf1f6';auth.onAuthStateChanged(u=>{if(u)openWorkspace(u);else{$('app').classList.add('hidden');$('login').classList.remove('hidden')}})}catch(e){alert('Firebase setup error: '+e.message)}}
+function signIn(){let email=$('email').value.trim(),password=$('password').value;if(!email||!password){$('loginMsg').textContent='Enter your email and password.';return}auth.signInWithEmailAndPassword(email,password).catch(e=>$('loginMsg').textContent=e.message)}
+function signOut(){auth.signOut()}
+function openWorkspace(u){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('userLabel').textContent='Signed in: '+u.email;rootRef=db.ref('operations');$('connection').textContent='Signed in';$('connection').style.background='#dff3e6';listeners.forEach(x=>x.off());listeners=[];Object.keys(records).forEach(k=>{let r=rootRef.child(k);r.on('value',s=>{records[k]=s.val()?Object.entries(s.val()).map(([id,v])=>({id,...v})):[];render()});listeners.push(r)});render()}
+function saveRecord(kind,obj){let ref=rootRef.child(kind).push();return ref.set({...obj,createdAt:Date.now(),createdBy:auth.currentUser.uid})}
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function removeRecord(kind,id){if(confirm('Delete this record? This action affects the shared team database.'))rootRef.child(kind+'/'+id).remove()}
+function addSite(){let name=$('siteName').value.trim();if(!name)return alert('Enter the site/client name.');saveRecord('sites',{name,address:$('siteAddress').value,pic:$('sitePIC').value,phone:$('sitePhone').value,required:Number($('siteRequired').value||0),status:$('siteStatus').value,notes:$('siteNotes').value}).then(()=>['siteName','siteAddress','sitePIC','sitePhone','siteNotes'].forEach(x=>$(x).value=''))}
+function addGuard(){let name=$('guardName').value.trim();if(!name)return alert('Enter the guard name.');saveRecord('guards',{name,phone:$('guardPhone').value,reference:$('guardRef').value,status:$('guardStatus').value,notes:$('guardNotes').value}).then(()=>['guardName','guardPhone','guardRef','guardNotes'].forEach(x=>$(x).value=''))}
+function addRoster(){let site=$('rosterSite').value,guard=$('rosterGuard').value;if(!site||!guard)return alert('Add at least one site and one guard first.');let s=records.sites.find(x=>x.id===site),g=records.guards.find(x=>x.id===guard);saveRecord('roster',{date:$('rosterDate').value,shift:$('rosterShift').value,siteId:site,siteName:s?.name||'',guardId:guard,guardName:g?.name||'',post:$('rosterPost').value}).then(()=>$('rosterPost').value='')}
+function addAttendance(){let id=$('attRoster').value,r=records.roster.find(x=>x.id===id);if(!r)return alert('Select a roster assignment.');saveRecord('attendance',{date:$('attDate').value,rosterId:id,guardName:r.guardName,siteName:r.siteName,shift:r.shift,status:$('attStatus').value,remarks:$('attRemarks').value}).then(()=>$('attRemarks').value='')}
+function addIncident(){let details=$('incidentDetails').value.trim(),siteId=$('incidentSite').value;if(!details||!siteId)return alert('Select a site and enter incident details.');let s=records.sites.find(x=>x.id===siteId);saveRecord('incidents',{when:$('incidentWhen').value,siteName:s?.name||'',siteId,reportedBy:$('incidentBy').value,type:$('incidentType').value,details,action:$('incidentAction').value,status:'Open'}).then(()=>{$('incidentDetails').value='';$('incidentAction').value=''})}
+function opts(el,items,placeholder,selected){let old=el.value;el.innerHTML='<option value="">'+placeholder+'</option>'+items.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.name)+'</option>').join('');if(selected)el.value=selected;else if(items.some(x=>x.id===old))el.value=old}
+function list(id,items,fn){$(id).innerHTML=items.length?items.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(x=>fn(x)).join(''):'<div class="empty">No records yet.</div>'}
+function render(){ $('nSites').textContent=records.sites.filter(x=>x.status==='Active').length;$('nGuards').textContent=records.guards.filter(x=>x.status==='Active').length;$('nRoster').textContent=records.roster.length;$('nIncidents').textContent=records.incidents.length;
+opts($('rosterSite'),records.sites.filter(x=>x.status==='Active'),'Choose site');opts($('incidentSite'),records.sites,'Choose site');opts($('rosterGuard'),records.guards.filter(x=>x.status==='Active'),'Choose guard');
+$('attRoster').innerHTML='<option value="">Choose roster assignment</option>'+records.roster.filter(x=>x.date===$('attDate').value).map(x=>'<option value="'+safe(x.id)+'">'+safe(x.siteName+' • '+x.guardName+' • '+x.shift)+'</option>').join('');
+list('siteList',records.sites,x=>`<div class="item"><div class="row"><b>${safe(x.name)}</b><button class="danger" onclick="removeRecord('sites','${x.id}')">Delete</button></div><div class="meta">${safe(x.address)} • PIC: ${safe(x.pic)} • Required/shift: ${x.required} • ${safe(x.status)}</div><div class="meta">${safe(x.notes)}</div></div>`);
+list('guardList',records.guards,x=>`<div class="item"><div class="row"><b>${safe(x.name)}</b><button class="danger" onclick="removeRecord('guards','${x.id}')">Delete</button></div><div class="meta">${safe(x.phone)} • ${safe(x.reference)} • ${safe(x.status)}</div></div>`);
+list('rosterList',records.roster,x=>`<div class="item"><div class="row"><b>${safe(x.date)} — ${safe(x.shift)}</b><button class="danger" onclick="removeRecord('roster','${x.id}')">Delete</button></div><div class="meta">${safe(x.siteName)} • ${safe(x.guardName)} • ${safe(x.post)}</div></div>`);
+list('attendanceList',records.attendance,x=>`<div class="item"><div class="row"><b>${safe(x.date)} — ${safe(x.guardName)}</b><span class="badge">${safe(x.status)}</span></div><div class="meta">${safe(x.siteName)} • ${safe(x.shift)} • ${safe(x.remarks)}</div></div>`);
+list('incidentList',records.incidents,x=>`<div class="item"><div class="row"><b>${safe(x.type)} — ${safe(x.siteName)}</b><button class="danger" onclick="removeRecord('incidents','${x.id}')">Delete</button></div><div class="meta">${safe(x.when)} • Reported by ${safe(x.reportedBy)} • ${safe(x.status)}</div><div>${safe(x.details)}</div><div class="meta">Action: ${safe(x.action)}</div></div>`);
+let todays=records.roster.filter(x=>x.date===today());$('todayRoster').innerHTML=todays.length?todays.map(x=>`<div class="item"><b>${safe(x.shift)}</b> — ${safe(x.siteName)} — ${safe(x.guardName)}</div>`).join(''):'No deployment recorded for today.';
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.pane').forEach(x=>x.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden')}));
+$('attDate').addEventListener('change',render);
+loadConfigFields();if(cfg())initFirebase();else showSetup();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
