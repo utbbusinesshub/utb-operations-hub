@@ -46,7 +46,7 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 </section>
 <section id="login" class="card hidden">
 <h2>Team sign-in</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password">
-<div class="actions"><button class="primary" onclick="signIn()">Sign in</button><button class="secondary" onclick="showSetup()">Database settings</button></div><p id="loginMsg" class="muted"></p>
+<div class="actions"><button class="primary" onclick="window.utbSignIn()">Sign in</button><button class="secondary" onclick="showSetup()">Database settings</button></div><p id="loginMsg" class="muted"></p>
 </section>
 <section id="app" class="hidden">
 <div class="row"><div class="muted" id="userLabel"></div><button class="secondary" onclick="signOut()">Sign out</button></div>
@@ -81,7 +81,7 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 <div><label>Reported by</label><input id="incidentBy"></div><div><label>Incident category</label><select id="incidentType"><option>Security breach</option><option>Access control</option><option>Property damage</option><option>Medical emergency</option><option>Fire / safety</option><option>Other</option></select></div>
 </div><label>Incident details *</label><textarea id="incidentDetails"></textarea><label>Action taken / escalation</label><textarea id="incidentAction"></textarea><div class="actions"><button class="primary" onclick="addIncident()">Submit incident</button></div></div><div class="card"><h3>Incident log</h3><div id="incidentList"></div></div></div>
 </section>
-<footer class="muted small" style="padding:18px 4px">UTB Operations Hub v1.0 • Team access is controlled by your Firebase database rules. Keep guard identity documents and sensitive personal data out of free-text notes.</footer>
+<footer class="muted small" style="padding:18px 4px">UTB Operations Hub v1.2 • Team access is controlled by your Firebase database rules. Keep guard identity documents and sensitive personal data out of free-text notes.</footer>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -97,7 +97,31 @@ function showSetup(){ $('setup').classList.remove('hidden');$('login').classList
 function loadConfigFields(){let c=cfg();if(c)Object.keys(c).forEach(k=>{if($(k))$(k).value=c[k]})}
 function saveConfig(){let c={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),databaseURL:$('databaseURL').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim()};if(Object.values(c).some(x=>!x)){alert('Please fill in all five Firebase settings.');return}localStorage.setItem('utbOpsFirebaseConfig',JSON.stringify(c));initFirebase()}
 function initFirebase(){try{let c=cfg();if(!c){showSetup();return}if(!firebase.apps.length)firebase.initializeApp(c);auth=firebase.auth();db=firebase.database();$('setup').classList.add('hidden');$('login').classList.remove('hidden');$('connection').textContent='Ready for sign-in';$('connection').style.background='#eaf1f6';auth.onAuthStateChanged(u=>{if(u)openWorkspace(u);else{$('app').classList.add('hidden');$('login').classList.remove('hidden')}})}catch(e){alert('Firebase setup error: '+e.message)}}
-function signIn(){let email=$('email').value.trim(),password=$('password').value;if(!email||!password){$('loginMsg').textContent='Enter your email and password.';return}auth.signInWithEmailAndPassword(email,password).catch(e=>$('loginMsg').textContent=e.message)}
+window.utbSignIn = async function(){
+  const msg=$('loginMsg'), btn=document.querySelector('#login button.primary');
+  const email=$('email').value.trim(), password=$('password').value;
+  msg.textContent='';
+  if(!email||!password){msg.textContent='Enter your email and password.';return;}
+  if(!window.firebase){msg.textContent='Firebase could not load. Check your internet connection, then refresh the page.';return;}
+  if(!auth){msg.textContent='Firebase is not ready yet. Refresh the page and try again.';return;}
+  btn.disabled=true; btn.textContent='Signing in…';
+  try {
+    await auth.signInWithEmailAndPassword(email,password);
+  } catch(e) {
+    const messages={
+      'auth/invalid-email':'The email address format is invalid.',
+      'auth/user-disabled':'This account has been disabled.',
+      'auth/user-not-found':'No Firebase account was found for this email.',
+      'auth/wrong-password':'The password is incorrect.',
+      'auth/invalid-credential':'The email or password is incorrect.',
+      'auth/network-request-failed':'Network error. Check your internet connection and try again.',
+      'auth/too-many-requests':'Too many attempts. Wait a while before trying again.'
+    };
+    msg.textContent=messages[e.code] || ('Sign-in failed: '+(e.message||e.code||'Unknown error'));
+  } finally {
+    btn.disabled=false; btn.textContent='Sign in';
+  }
+};
 function signOut(){auth.signOut()}
 function openWorkspace(u){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('userLabel').textContent='Signed in: '+u.email;rootRef=db.ref('operations');$('connection').textContent='Signed in';$('connection').style.background='#dff3e6';listeners.forEach(x=>x.off());listeners=[];Object.keys(records).forEach(k=>{let r=rootRef.child(k);r.on('value',s=>{records[k]=s.val()?Object.entries(s.val()).map(([id,v])=>({id,...v})):[];render()});listeners.push(r)});render()}
 function saveRecord(kind,obj){let ref=rootRef.child(kind).push();return ref.set({...obj,createdAt:Date.now(),createdBy:auth.currentUser.uid})}
