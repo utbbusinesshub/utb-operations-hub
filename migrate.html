@@ -1,15 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UTB Secure Data Migration</title>
 <style>body{font:15px system-ui;background:#f3f6f9;color:#182b3d;margin:0;padding:18px}main{max-width:700px;margin:auto}.card{background:#fff;border:1px solid #dce4ec;border-radius:12px;padding:16px;margin:12px 0}input,button{font:inherit;padding:12px;border-radius:8px;width:100%;box-sizing:border-box;margin:6px 0}input{border:1px solid #cbd6e0}button{border:0;background:#1e5a85;color:#fff;font-weight:700}button:disabled{opacity:.5}.muted{color:#627487;font-size:13px}.log{white-space:pre-wrap;background:#f7fafc;padding:12px;border-radius:8px;min-height:80px}</style></head>
-<body><main><div class="card"><h2>UTB Secure Site Data Migration</h2><p>This one-time utility copies the existing UTB test site's site details, guards assigned through its roster, and roster entries into the secure supervisor structure. It does not delete or modify the original operations records. Existing secure destination records are skipped.</p><p class="muted">Sign in using an authorised UTB administrator account. Do not use a supervisor account.</p>
+<body><main><div class="card"><h2>UTB Secure Site Data Migration</h2><p>This one-time utility copies the existing UTB test site's site details, guards linked to its roster, and roster entries into the secure supervisor structure. Original operations records are never changed. Existing destination records are skipped, so an interrupted run can be safely resumed.</p><p class="muted">Sign in using an authorised UTB administrator account. Do not use a supervisor account.</p>
 <label>Administrator email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button id="login">Sign in as administrator</button><p id="status" class="log">Not signed in.</p></div>
-<div class="card"><h3>Migration target</h3><p><b>Site:</b> UTB test site</p><p><b>Site ID:</b> -P8L88CgkZiLvB8a0GTB</p><button id="migrate" disabled>Run safe migration</button><p class="muted">The migration is restricted to the two configured administrator UIDs and this one site ID.</p></div></main>
+<div class="card"><h3>Migration target</h3><p><b>Site:</b> UTB test site</p><p><b>Site ID:</b> -P8L88CgkZiLvB8a0GTB</p><button id="migrate" disabled>Run safe migration</button><p class="muted">Restricted to the two configured administrator UIDs and this one site ID. Writes are performed record-by-record to comply with the database rules.</p></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-firebase.initializeApp({apiKey:"AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk",authDomain:"utb-business-hub.firebaseapp.com",databaseURL:"https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"utb-business-hub",appId:"1:571734812380:web:3310a0f4700f68a7a93619"});
+firebase.initializeApp({apiKey:"AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVnMDbFk",authDomain:"utb-business-hub.firebaseapp.com",databaseURL:"https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"utb-business-hub",appId:"1:571734812380:web:3310a0f4700f68a7a93619"});
 const auth=firebase.auth(),db=firebase.database(),SITE="-P8L88CgkZiLvB8a0GTB",ADMINS=["zWeFwlDvKIYwh44RfyEaNfpaRZ93","Tv9mSIREaea3PxS66D28iFa0E0e2"];
 const $=id=>document.getElementById(id),log=s=>{$("status").textContent+=s+"\n"};
-$("login").onclick=async()=>{try{$("status").textContent="Signing in…\n";let c=await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);if(!ADMINS.includes(c.user.uid)){await auth.signOut();throw Error("This account is not on the administrator allowlist.");}$("migrate").disabled=false;log("Administrator verified: "+c.user.uid);log("Ready to run migration.");}catch(e){log("ERROR: "+(e.message||e.code));}};
+$("login").onclick=async()=>{try{$("status").textContent="Signing in…\n";$("migrate").disabled=true;const c=await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);if(!ADMINS.includes(c.user.uid)){await auth.signOut();throw Error("This account is not on the administrator allowlist.");}$("migrate").disabled=false;log("Administrator verified: "+c.user.uid);log("Ready. No data has been changed yet.");}catch(e){log("ERROR: "+(e.message||e.code));}};
+async function copyIfMissing(path,value){const ref=db.ref(path),snap=await ref.once("value");if(snap.exists()){log("SKIPPED (already exists): "+path);return;}await ref.set(value);log("COPIED: "+path);}
 $("migrate").onclick=async()=>{const b=$("migrate");b.disabled=true;try{
 const u=auth.currentUser;if(!u||!ADMINS.includes(u.uid))throw Error("Administrator session missing.");
 log("Reading original operations records…");
@@ -19,15 +20,12 @@ const guardMap=guards||{},rosterMap=roster||{};
 const siteRoster=Object.fromEntries(Object.entries(rosterMap).filter(([id,r])=>r&&r.siteId===SITE));
 const usedGuardIds=new Set(Object.values(siteRoster).map(r=>r.guardId).filter(Boolean));
 const siteGuards=Object.fromEntries(Object.entries(guardMap).filter(([id,g])=>usedGuardIds.has(id)));
-const base="secureOperations/sites/"+SITE;
-const dests=[
-["secureOperations/siteDirectory/"+SITE,{...site,id:SITE}],
-[base+"/profile",{...site,id:SITE}],
-[base+"/guardDirectory",siteGuards],
-[base+"/roster",siteRoster]
-];
-log("Source site found. Roster entries: "+Object.keys(siteRoster).length+"; roster-linked guards: "+Object.keys(siteGuards).length);
-for(const [path,value] of dests){const snap=await db.ref(path).once("value");if(snap.exists()){log("SKIPPED (destination already exists): "+path);continue;}await db.ref(path).set(value);log("COPIED: "+path);}
-log("Migration completed. Original /operations records were not changed.");
-}catch(e){log("MIGRATION ERROR: "+(e.message||e.code));}finally{b.disabled=false;}};
+log("Source verified. Roster entries: "+Object.keys(siteRoster).length+"; linked guards: "+Object.keys(siteGuards).length);
+await copyIfMissing("secureOperations/siteDirectory/"+SITE,{...site,id:SITE});
+const base="secureOperations/sites/"+SITE+"/";
+for(const [key,value] of Object.entries({...site,id:SITE}))await copyIfMissing(base+"profile/"+key,value);
+for(const [id,value] of Object.entries(siteGuards))await copyIfMissing(base+"guardDirectory/"+id,value);
+for(const [id,value] of Object.entries(siteRoster))await copyIfMissing(base+"roster/"+id,value);
+log("MIGRATION FINISHED. Original /operations data was not modified.");
+}catch(e){log("MIGRATION STOPPED: "+(e.message||e.code));log("You may safely retry: records already copied will be skipped.");}finally{b.disabled=false;}};
 </script></body></html>
