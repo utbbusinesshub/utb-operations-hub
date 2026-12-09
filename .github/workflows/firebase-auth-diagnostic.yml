@@ -1,14 +1,16 @@
-name: Temporary Firebase Auth diagnostic
+name: Firebase Auth endpoint diagnostic
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/firebase-auth-diagnostic.yml'
 permissions:
   contents: read
 jobs:
-  auth-check:
+  check:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe Firebase Auth configuration endpoint
+      - name: Probe Firebase Auth endpoint with a dummy account
         run: |
           KEY='AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk'
-          curl -sS --max-time 20 -o response.json -w 'AUTH_CONFIG_HTTP=%{http_code}\n' -H 'Content-Type: application/json' -d '{"identifier":"raymondrajlrx1@gmail.com","continueUri":"https://utbbusinesshub.github.io"}' "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=$KEY"
+          curl -sS --max-time 20 -o response.json -w 'AUTH_ENDPOINT_HTTP=%{http_code}\n' -H 'Content-Type: application/json' -d '{"email":"probe@example.com","password":"not-a-real-password","returnSecureToken":true}' "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$KEY"
           cat response.json
