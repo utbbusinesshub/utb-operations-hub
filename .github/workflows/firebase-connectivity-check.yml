@@ -1,0 +1,20 @@
+name: Temporary Firebase connectivity diagnostic
+on:
+  push:
+    paths:
+      - ".github/workflows/firebase-connectivity-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Firebase Identity Toolkit project configuration endpoint
+        env:
+          FIREBASE_API_KEY: "AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk"
+        run: |
+          set +e
+          code=$(curl -sS -o response.json -w "%{http_code}" --max-time 20 "https://identitytoolkit.googleapis.com/v1/projects?key=${FIREBASE_API_KEY}")
+          echo "HTTP_STATUS=${code}"
+          cat response.json
