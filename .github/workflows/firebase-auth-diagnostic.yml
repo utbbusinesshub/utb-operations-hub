@@ -1,0 +1,14 @@
+name: Temporary Firebase Auth diagnostic
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  auth-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Firebase Auth configuration endpoint
+        run: |
+          KEY='AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk'
+          curl -sS --max-time 20 -o response.json -w 'AUTH_CONFIG_HTTP=%{http_code}\n' -H 'Content-Type: application/json' -d '{"identifier":"raymondrajlrx1@gmail.com","continueUri":"https://utbbusinesshub.github.io"}' "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=$KEY"
+          cat response.json
