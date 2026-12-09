@@ -1,34 +1,221 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101b2d"><title>UTB Operations Hub — Supervisor</title><style>
-:root{--n:#101b2d;--b:#1d4ed8;--bg:#f3f6fb;--line:#dce3ee;--muted:#64748b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#172033;font:15px system-ui,Arial}header{background:var(--n);color:white;padding:18px;position:sticky;top:0}.brand{font-weight:800;font-size:18px}.sub,.muted{font-size:13px;color:var(--muted)}header .sub{color:#cbd5e1}main{max-width:900px;margin:auto;padding:15px}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:15px;margin-bottom:13px}h2{font-size:18px;margin:0 0 12px}label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:white}textarea{min-height:80px}button{padding:11px 14px;border:0;border-radius:9px;font-weight:700;background:var(--b);color:white}.secondary{background:#e2e8f0;color:#1e293b}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.tabs{display:flex;gap:6px;overflow:auto;padding:2px 0 12px}.tabs button{white-space:nowrap;background:#e2e8f0;color:#334155}.tabs button.active{background:var(--n);color:white}.status{padding:9px 11px;border-radius:8px;background:#eff6ff;color:#1e40af;margin:9px 0;font-size:13px}.error{background:#fef2f2;color:#991b1b}.success{background:#f0fdf4;color:#166534}.hidden{display:none!important}.item{background:white;border:1px solid var(--line);border-radius:9px;padding:11px;margin:8px 0}.kv{display:grid;grid-template-columns:110px 1fr;gap:5px;font-size:13px}.k{color:var(--muted)}footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.full{grid-column:1/-1}@media(max-width:560px){.grid{display:block}}
-</style></head><body><header><div class="brand">UTB Operations Hub</div><div class="sub">Warisan Perkasa Security · Supervisor Portal</div></header><main>
-<section id="login" class="card"><h2>Supervisor sign in</h2><p class="muted">Access is limited to sites assigned to your account.</p><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button id="loginBtn" style="margin-top:13px">Sign in</button><div id="loginMsg" class="status hidden"></div></section>
-<section id="app" class="hidden"><div class="card"><div class="row"><div><h2>Supervisor dashboard</h2><div id="who" class="muted"></div></div><button id="logout" class="secondary" style="flex:0 0 auto">Sign out</button></div><div id="pickerWrap" class="hidden"><label>Assigned site</label><select id="picker"></select></div><div id="siteSummary" class="status">Loading site…</div></div>
-<nav class="tabs" id="tabs"><button class="active" data-tab="guards">Guards</button><button data-tab="roster">Roster</button><button data-tab="attendance">Attendance</button><button data-tab="inspection">Inspection</button><button data-tab="incident">Incident</button><button data-tab="replacement">Relief request</button></nav><section id="panel"></section></section></main><footer>UTB Operations Hub · Supervisor access</footer>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><script>
-firebase.initializeApp({apiKey:"AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVnNDbFk",authDomain:"utb-business-hub.firebaseapp.com",databaseURL:"https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"utb-business-hub",appId:"1:571734812380:web:3310a0f4700f68a7a93619"});
-const auth=firebase.auth(),db=firebase.database(),$=id=>document.getElementById(id);let user=null,profile=null,siteIds=[],siteId=null,data={},tab="guards";
-const cols=["profile","guardDirectory","roster","attendance","inspections","incidents","replacementRequests"];
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10243b">
+<title>UTB Operations Hub — Supervisor Portal</title>
+<style>
+:root{--navy:#10243b;--blue:#205b80;--bg:#f0f5fa;--ink:#172b3b;--muted:#647789;--line:#d7e0e8;--white:#fff;--red:#a52d35;--green:#176b49}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:var(--navy);color:white;padding:22px 18px;position:sticky;top:0;z-index:5;box-shadow:0 3px 12px #10243b22}
+header h1{font-size:21px;margin:0;font-weight:750}header p{margin:3px 0 0;color:#d4e0eb}
+main{max-width:850px;margin:20px auto;padding:0 14px 40px}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 2px 8px #18334a0b}
+h2{font-size:21px;margin:0 0 12px}h3{font-size:17px;margin:0 0 10px}
+label{display:block;font-weight:650;margin:12px 0 6px}input,select,textarea{width:100%;padding:13px 14px;border:1px solid #cbd6df;border-radius:11px;background:white;color:var(--ink);font:inherit}textarea{min-height:90px;resize:vertical}
+button{border:0;border-radius:12px;background:var(--blue);color:white;padding:13px 17px;font:inherit;font-weight:700;cursor:pointer}button.secondary{background:#e8eff5;color:var(--ink)}button.danger{background:var(--red)}button:disabled{opacity:.55}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.muted{color:var(--muted)}.small{font-size:13px}.hidden{display:none!important}
+.notice{padding:12px 14px;border-radius:11px;background:#eef4f8;margin:12px 0}.error{background:#fff0f0;color:#8d2028}.success{background:#eaf7ef;color:#176b49}
+.site-tabs{display:flex;gap:8px;overflow:auto;padding:3px 0 12px}.site-tabs button{white-space:nowrap;background:#fff;color:var(--ink);border:1px solid var(--line);padding:10px 14px}.site-tabs button.active{background:var(--blue);color:white}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{background:#f4f8fb;border:1px solid var(--line);border-radius:13px;padding:14px}.stat strong{display:block;font-size:25px}
+.record{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0;overflow-wrap:anywhere}.record b{display:block}.record p{margin:4px 0}
+footer{text-align:center;color:var(--muted);padding:15px;font-size:13px}
+@media(max-width:520px){main{padding:0 10px 30px}.card{padding:16px}.grid{grid-template-columns:1fr 1fr}header{padding:18px 14px}}
+</style>
+</head>
+<body>
+<header><h1>UTB Operations Hub</h1><p>Warisan Perkasa Security · Supervisor Portal</p></header>
+<main>
+<section id="loginCard" class="card">
+<h2>Supervisor sign in</h2>
+<p class="muted">Access is limited to sites assigned to your account.</p>
+<form id="loginForm">
+<label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<div class="actions"><button type="submit" id="loginBtn">Sign in</button></div>
+</form><div id="loginMessage" class="notice hidden"></div>
+</section>
+
+<section id="app" class="hidden">
+<div class="card">
+<div class="actions" style="justify-content:space-between;align-items:center;margin:0">
+<div><b id="signedEmail"></b><div class="muted small">Supervisor access · assigned sites only</div></div>
+<button class="secondary" id="logoutBtn" type="button">Sign out</button>
+</div>
+</div>
+<div id="globalMessage" class="notice hidden"></div>
+<div class="card">
+<h2>Your assigned sites</h2><div id="siteTabs" class="site-tabs"></div>
+<div id="siteSummary" class="muted">Loading assigned site…</div>
+</div>
+<nav id="tabs" class="site-tabs">
+<button class="active" data-tab="overview">Overview</button>
+<button data-tab="guards">Guard directory</button>
+<button data-tab="roster">Duty roster</button>
+<button data-tab="attendance">Attendance</button>
+<button data-tab="inspections">Inspections</button>
+<button data-tab="incidents">Incidents</button>
+<button data-tab="replacement">Relief request</button>
+</nav>
+
+<section id="panel-overview" class="card panel">
+<h2>Site overview</h2><div class="grid">
+<div class="stat"><strong id="guardCount">0</strong><span class="muted">Guards listed</span></div>
+<div class="stat"><strong id="rosterCount">0</strong><span class="muted">Roster entries</span></div>
+<div class="stat"><strong id="attendanceCount">0</strong><span class="muted">Attendance entries</span></div>
+<div class="stat"><strong id="incidentCount">0</strong><span class="muted">Incident reports</span></div>
+</div>
+<p class="muted small">Guard details and roster are view-only. Supervisors can submit new operational records but cannot edit or delete records.</p>
+</section>
+
+<section id="panel-guards" class="card panel hidden"><h2>Guard directory</h2><div id="guardsList" class="muted">Loading…</div></section>
+<section id="panel-roster" class="card panel hidden"><h2>Duty roster</h2><div id="rosterList" class="muted">Loading…</div></section>
+
+<section id="panel-attendance" class="card panel hidden">
+<h2>Daily roll call</h2><p class="muted small">Submit one attendance record for each guard and shift. Submitted records cannot be edited here.</p>
+<form id="attendanceForm">
+<label>Date</label><input name="date" type="date" required>
+<label>Guard</label><select name="guardId" class="guardSelect" required><option value="">Select guard</option></select>
+<label>Shift</label><select name="shift" required><option>Day (7 AM–7 PM)</option><option>Night (7 PM–7 AM)</option></select>
+<label>Attendance status</label><select name="status" required><option>Present</option><option>Late</option><option>Absent</option></select>
+<label>Remarks</label><textarea name="remarks" placeholder="Optional notes"></textarea>
+<div class="actions"><button type="submit">Submit attendance</button></div>
+</form><h3 style="margin-top:22px">Recent attendance</h3><div id="attendanceList"></div>
+</section>
+
+<section id="panel-inspections" class="card panel hidden">
+<h2>Site inspection</h2>
+<form id="inspectionForm">
+<label>Date and time</label><input name="when" type="datetime-local" required>
+<label>Inspection result</label><select name="result"><option>Satisfactory</option><option>Action required</option><option>Urgent attention</option></select>
+<label>Inspection notes</label><textarea name="notes" required placeholder="Describe the inspection findings"></textarea>
+<label>Photo URL (optional)</label><input name="photoUrl" type="url" placeholder="Paste a shareable photo link">
+<div class="actions"><button type="submit">Submit inspection</button></div>
+</form><h3 style="margin-top:22px">Recent inspections</h3><div id="inspectionsList"></div>
+</section>
+
+<section id="panel-incidents" class="card panel hidden">
+<h2>Incident report</h2>
+<form id="incidentForm">
+<label>Date and time</label><input name="when" type="datetime-local" required>
+<label>Incident category</label><select name="category"><option>Security breach</option><option>Safety / accident</option><option>Property damage</option><option>Medical emergency</option><option>Fire / hazard</option><option>Other</option></select>
+<label>Severity</label><select name="severity"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+<label>Location / post</label><input name="location" required>
+<label>Incident details</label><textarea name="details" required></textarea>
+<label>Immediate action taken</label><textarea name="action"></textarea>
+<label>Photo URL (optional)</label><input name="photoUrl" type="url" placeholder="Paste a shareable photo link">
+<div class="actions"><button type="submit">Submit incident</button></div>
+</form><h3 style="margin-top:22px">Recent incidents</h3><div id="incidentsList"></div>
+</section>
+
+<section id="panel-replacement" class="card panel hidden">
+<h2>Relief / replacement request</h2><p class="muted small">Requests are sent to management for approval. Submission does not confirm replacement.</p>
+<form id="replacementForm">
+<label>Required date</label><input name="date" type="date" required>
+<label>Shift</label><select name="shift"><option>Day (7 AM–7 PM)</option><option>Night (7 PM–7 AM)</option></select>
+<label>Guard to be relieved (optional)</label><select name="guardId" class="guardSelect"><option value="">Not specified</option></select>
+<label>Reason</label><select name="reason"><option>Medical / sick leave</option><option>Emergency leave</option><option>Absent / no show</option><option>Additional manpower</option><option>Other</option></select>
+<label>Details</label><textarea name="details" required></textarea>
+<div class="actions"><button type="submit">Submit relief request</button></div>
+</form><h3 style="margin-top:22px">Recent requests</h3><div id="replacementList"></div>
+</section>
+</section>
+<footer>UTB Operations Hub · Supervisor portal · New records only</footer>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk",
+  authDomain: "utb-business-hub.firebaseapp.com",
+  databaseURL: "https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "utb-business-hub",
+  storageBucket: "utb-business-hub.firebasestorage.app",
+  messagingSenderId: "571734812380",
+  appId: "1:571734812380:web:3310a0f4700f68a7a93619"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), db=firebase.database();
+let currentUser=null, accessProfile=null, siteIds=[], activeSiteId=null, cache={};
+const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const obj=x=>x&&typeof x==="object"?x:{}, entries=x=>Object.entries(obj(x)), nice=s=>String(s).replace(/([A-Z])/g," $1").replace(/[_-]/g," ");
-async function read(path){return (await db.ref(path).once("value")).val()}
-function msg(el,s,kind=""){el.textContent=s;el.className="status "+kind}
-function records(x,empty){let a=entries(x);if(!a.length)return '<p class="muted">'+empty+'</p>';return a.map(([id,r])=>{r=obj(r);let f=Object.entries(r).filter(([k])=>!["createdByUid","createdByEmail","siteId","timestamp"].includes(k)).slice(0,14);return '<div class="item"><b>'+esc(r.name||r.guardName||r.title||r.incidentType||r.date||"Record")+'</b><div class="kv">'+f.map(([k,v])=>'<span class="k">'+esc(nice(k))+'</span><span>'+esc(typeof v==="object"?JSON.stringify(v):v)+'</span>').join("")+'</div></div>'}).join("")}
-async function loadSite(){let pairs=await Promise.all(cols.map(async c=>[c,await read("secureOperations/sites/"+siteId+"/"+c).catch(()=>null)]));data=Object.fromEntries(pairs);let m=data.profile||await read("secureOperations/siteDirectory/"+siteId).catch(()=>null)||{};$("siteSummary").innerHTML="<b>"+esc(m.name||m.siteName||"Assigned site")+"</b><br>"+esc(m.address||m.location||"Site details");render()}
-async function start(u){user=u;profile=await read("access/"+u.uid);if(!profile||profile.active!==true||profile.role!=="supervisor")throw Error("This account is not an active supervisor. Contact the administrator.");siteIds=Object.keys(obj(profile.assignedSites)).filter(k=>profile.assignedSites[k]===true);if(!siteIds.length)throw Error("No site is assigned to this account.");$("login").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=u.email||u.uid;$("picker").innerHTML="";for(let id of siteIds){let m=await read("secureOperations/siteDirectory/"+id).catch(()=>null)||{},o=document.createElement("option");o.value=id;o.textContent=m.name||m.siteName||id;$("picker").appendChild(o)}$("pickerWrap").classList.toggle("hidden",siteIds.length<2);siteId=siteIds[0];await loadSite()}
-$("loginBtn").onclick=async()=>{try{ $("loginBtn").disabled=true;msg($("loginMsg"),"Signing in…");let c=await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);await start(c.user)}catch(e){msg($("loginMsg"),e.message,"error")}finally{$("loginBtn").disabled=false}};
-$("logout").onclick=()=>auth.signOut();$("picker").onchange=async e=>{siteId=e.target.value;await loadSite()};
-auth.onAuthStateChanged(async u=>{if(!u){$("app").classList.add("hidden");$("login").classList.remove("hidden");return}try{await start(u)}catch(e){await auth.signOut();$("login").classList.remove("hidden");msg($("loginMsg"),e.message,"error")}});
-$("tabs").onclick=e=>{let b=e.target.closest("[data-tab]");if(!b)return;tab=b.dataset.tab;document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));render()};
-function fld(label,id,type="text",required=false,placeholder=""){return '<div><label>'+label+(required?' *':'')+'</label><input id="'+id+'" type="'+type+'" '+(required?'required':'')+' placeholder="'+placeholder+'"></div>'}
-function sel(label,id,opts){return '<div><label>'+label+' *</label><select id="'+id+'" required>'+opts.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'}
-function form(title,fields,button,desc){return '<div class="card"><h2>'+title+'</h2><p class="muted">'+desc+'</p><form id="entry"><div class="grid">'+fields+'</div><button style="margin-top:13px">'+button+'</button><div id="formMsg" class="status hidden"></div></form></div>'}
-function render(){let p=$("panel");if(tab==="guards"){p.innerHTML='<div class="card"><h2>Assigned-site guard directory</h2><p class="muted">Read-only.</p>'+records(data.guardDirectory,"No guard records available.")+'</div>';return}if(tab==="roster"){p.innerHTML='<div class="card"><h2>Duty roster</h2><p class="muted">Read-only.</p>'+records(data.roster,"No roster records available.")+'</div>';return}
-let fields="",collection="",button="",desc="";
-if(tab==="attendance"){collection="attendance";button="Submit attendance";desc="New record only. Submitted entries cannot be edited here.";fields=fld("Duty date","date","date",true)+sel("Shift","shift",["Day","Night"])+fld("Guard name","guardName","text",true)+sel("Status","status",["Present","Absent","Late"])+'<div class="full"><label>Notes</label><textarea id="notes"></textarea></div>'}
-if(tab==="inspection"){collection="inspections";button="Submit inspection";desc="Photo URL can be attached. Direct image upload is not enabled in this release.";fields=fld("Inspection date","date","date",true)+sel("Result","result",["Satisfactory","Attention required","Critical issue"])+'<div class="full"><label>Inspection findings *</label><textarea id="notes" required></textarea></div>'+fld("Photo URL (optional)","photoUrl","url")+'<div class="full"><label>Follow-up action</label><textarea id="followUp"></textarea></div>'}
-if(tab==="incident"){collection="incidents";button="Submit incident";desc="For emergencies, follow site procedures and contact emergency services immediately.";fields=fld("Incident date","date","date",true)+fld("Incident time","time","time",true)+sel("Severity","severity",["Low","Medium","High","Critical"])+fld("Incident type","incidentType","text",true)+'<div class="full"><label>Incident details *</label><textarea id="details" required></textarea></div><div class="full"><label>Action taken / escalation</label><textarea id="actionTaken"></textarea></div>'}
-if(tab==="replacement"){collection="replacementRequests";button="Submit relief request";desc="Request is submitted for management review; this portal cannot approve replacements.";fields=fld("Request date","date","date",true)+sel("Shift","shift",["Day","Night"])+sel("Urgency","urgency",["Normal","Urgent","Immediate"])+fld("Guard to replace (if known)","guardName")+'<div class="full"><label>Reason *</label><textarea id="reason" required></textarea></div>'}
-p.innerHTML=form(({attendance:"Daily roll call",inspection:"Site inspection",incident:"Incident report",replacement:"Relief / replacement request"})[tab],fields,button,desc)+'<div class="card"><h2>Recent records</h2>'+records(data[collection],"No records submitted yet.")+'</div>';
-$("entry").onsubmit=async e=>{e.preventDefault();let b=$("entry").querySelector("button");b.disabled=true;try{let payload={siteId,createdByUid:user.uid,createdByEmail:user.email||"",timestamp:firebase.database.ServerValue.TIMESTAMP};document.querySelectorAll("#entry input,#entry select,#entry textarea").forEach(x=>payload[x.id]=x.value.trim());if(tab==="incident")payload.escalationStatus="Submitted";if(tab==="replacement")payload.approvalStatus="Pending";await db.ref("secureOperations/sites/"+siteId+"/"+collection).push(payload);msg($("formMsg"),"Submitted successfully.","success");await loadSite()}catch(err){msg($("formMsg"),err.message||"Submission failed. Check permissions and connection.","error")}finally{b.disabled=false}}
+function message(el,text,type="notice"){el.className="notice "+type;el.textContent=text;el.classList.remove("hidden")}
+function hide(el){el.classList.add("hidden")}
+function entries(v){return v&&typeof v==="object"?Object.entries(v).map(([id,data])=>({id,...(data||{})})):[]}
+function niceKey(k){return String(k).replace(/([A-Z])/g," $1").replace(/[_-]/g," ").replace(/^./,x=>x.toUpperCase())}
+function val(o,keys){for(const k of keys)if(o&&o[k]!==undefined&&o[k]!==null&&o[k]!=="")return o[k];return ""}
+function recordCard(r){let skip=new Set(["id","createdAt","createdBy","createdByEmail","siteId","uid"]);let pairs=Object.entries(r).filter(([k,v])=>!skip.has(k)&&v!==""&&v!==null&&typeof v!=="object").slice(0,9);return `<div class="record">${pairs.map(([k,v])=>`<p><b>${esc(niceKey(k))}</b>${esc(v)}</p>`).join("")}<p class="small muted">${r.createdAt?new Date(r.createdAt).toLocaleString():""}</p></div>`}
+async function read(path){const s=await db.ref(path).once("value");return s.val()}
+async function loadSiteDirectory(id){return await read("secureOperations/siteDirectory/"+id)}
+async function loadCollection(id,name){return entries(await read(`secureOperations/sites/${id}/${name}`))}
+function renderList(id,arr,empty){$(id).innerHTML=arr.length?arr.slice().reverse().slice(0,40).map(recordCard).join(""):`<p class="muted">${empty}</p>`}
+function siteName(meta,id){return val(meta,["siteName","name","clientName","site","title"])||`Assigned site ${id.slice(-5)}`}
+async function selectSite(id){
+ activeSiteId=id; cache={}; $("siteTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.site===id));
+ $("siteSummary").textContent="Loading site information…";
+ try{
+  const names=["profile","guardDirectory","roster","attendance","inspections","incidents","replacementRequests"];
+  const results=await Promise.all(names.map(n=>loadCollection(id,n)));
+  names.forEach((n,i)=>cache[n]=results[i]);
+  const meta=await loadSiteDirectory(id);
+  $("siteSummary").innerHTML=`<b>${esc(siteName(meta||cache.profile[0],id))}</b><p class="muted small">${esc(val(meta,["address","siteAddress","location"]))}</p>`;
+  const guards=cache.guardDirectory, roster=cache.roster;
+  $("guardCount").textContent=guards.length;$("rosterCount").textContent=roster.length;$("attendanceCount").textContent=cache.attendance.length;$("incidentCount").textContent=cache.incidents.length;
+  $("guardsList").innerHTML=guards.length?guards.map(g=>`<div class="record"><b>${esc(val(g,["fullName","name","guardName","displayName"])||"Guard record")}</b><p>${esc(val(g,["phone","phoneNumber","contact"]))}</p><p>${esc(val(g,["status","employmentStatus"]))}</p></div>`).join(""):`<p class="muted">No guard records found for this site.</p>`;
+  renderList("rosterList",roster,"No roster records found.");
+  renderList("attendanceList",cache.attendance,"No attendance records yet.");
+  renderList("inspectionsList",cache.inspections,"No inspections submitted yet.");
+  renderList("incidentsList",cache.incidents,"No incidents submitted yet.");
+  renderList("replacementList",cache.replacementRequests,"No relief requests submitted yet.");
+  document.querySelectorAll(".guardSelect").forEach(sel=>{const old=sel.value;const first=sel.options[0].outerHTML;sel.innerHTML=first+guards.map(g=>`<option value="${esc(g.id)}">${esc(val(g,["fullName","name","guardName","displayName"])||g.id)}</option>`).join("");if(old)sel.value=old});
+ }catch(e){$("siteSummary").textContent="Unable to load this site: "+e.message;message($("globalMessage"),"Site data could not be loaded. Check the assigned site and Firebase permissions. "+e.message,"error")}
 }
-</script></body></html>
+async function boot(user){
+ currentUser=user;
+ const p=await read("access/"+user.uid);
+ if(!p||p.active!==true||p.role!=="supervisor")throw new Error("This account is not an active supervisor. Ask an administrator to check the access profile.");
+ accessProfile=p;
+ const assigned=p.assignedSites||{};
+ siteIds=Object.keys(assigned).filter(id=>assigned[id]===true);
+ if(!siteIds.length)throw new Error("No sites are assigned to this supervisor account.");
+ $("signedEmail").textContent=user.email||user.uid;
+ $("loginCard").classList.add("hidden");$("app").classList.remove("hidden");
+ $("siteTabs").innerHTML=siteIds.map(id=>`<button type="button" data-site="${esc(id)}">${esc(id)}</button>`).join("");
+ $("siteTabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>selectSite(b.dataset.site)));
+ await selectSite(siteIds[0]);
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));
+ document.querySelectorAll(".panel").forEach(x=>x.classList.add("hidden"));
+ $("panel-"+b.dataset.tab).classList.remove("hidden");
+}));
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("loginBtn");btn.disabled=true;hide($("loginMessage"));try{const cred=await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);await boot(cred.user)}catch(err){message($("loginMessage"),err.message,"error");await auth.signOut().catch(()=>{})}finally{btn.disabled=false}});
+$("logoutBtn").addEventListener("click",()=>auth.signOut());
+auth.onAuthStateChanged(async user=>{if(!user){currentUser=null;$("app").classList.add("hidden");$("loginCard").classList.remove("hidden");return}if(!$("app").classList.contains("hidden"))return;try{await boot(user)}catch(e){message($("loginMessage"),e.message,"error");await auth.signOut().catch(()=>{})}});
+function formObject(form){return Object.fromEntries(new FormData(form).entries())}
+function localDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function localDateTime(){const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000);return d.toISOString().slice(0,16)}
+document.querySelectorAll('input[type="date"]').forEach(x=>x.value=localDate());
+document.querySelectorAll('input[type="datetime-local"]').forEach(x=>x.value=localDateTime());
+async function submitNew(formId,collection,transform,successText){
+ const form=$(formId);form.addEventListener("submit",async e=>{e.preventDefault();const btn=form.querySelector('button[type="submit"]');btn.disabled=true;
+ try{
+  if(!currentUser||!activeSiteId)throw new Error("Please sign in and select an assigned site.");
+  const payload={...transform(formObject(form)),siteId:activeSiteId,createdAt:Date.now(),createdBy:currentUser.uid,createdByEmail:currentUser.email||""};
+  await db.ref(`secureOperations/sites/${activeSiteId}/${collection}`).push().set(payload);
+  message($("globalMessage"),successText,"success");form.reset();
+  form.querySelectorAll('input[type="date"]').forEach(x=>x.value=localDate());form.querySelectorAll('input[type="datetime-local"]').forEach(x=>x.value=localDateTime());
+  await selectSite(activeSiteId);
+ }catch(err){message($("globalMessage"),"Not submitted: "+err.message,"error")}finally{btn.disabled=false}
+ });
+}
+function guardName(id){const g=(cache.guardDirectory||[]).find(x=>x.id===id);return g?val(g,["fullName","name","guardName","displayName"]):""}
+submitNew("attendanceForm","attendance",o=>({...o,guardName:guardName(o.guardId)}),"Attendance submitted.");
+submitNew("inspectionForm","inspections",o=>o,"Inspection submitted.");
+submitNew("incidentForm","incidents",o=>o,"Incident report submitted.");
+submitNew("replacementForm","replacementRequests",o=>({...o,guardName:guardName(o.guardId),status:"Pending management approval"}),"Relief request submitted for management review.");
+</script>
+</body>
+</html>
