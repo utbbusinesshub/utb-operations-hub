@@ -6,123 +6,15 @@
 <div class="card"><h3>Firebase connection diagnostic</h3><p>This test sends no credentials and makes no database changes. A Firebase error response such as MISSING_EMAIL means the Identity Toolkit endpoint is reachable.</p><button id="testApi" type="button">Test Firebase API connection</button><p id="apiResult" class="log">Not tested.</p></div>
 <div class="card"><h3>Migration target</h3><p><b>Site:</b> UTB test site</p><p><b>Site ID:</b> -P8L88CgkZiLvB8a0GTB</p><button id="preview" disabled>Check source records</button><button id="migrate" disabled>Run safe migration</button><p class="muted">Restricted to the two configured administrator UIDs and this one site ID. Writes are performed record-by-record to comply with the database rules.</p></div></main>
 <script>
-const API_KEY="AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk";
-const DB_URL="https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app";
-const SITE="-P8L88CgkZiLvB8a0GTB";
-const ADMINS=["zWeFwlDvKIYwh44RfyEaNfpaRZ93","Tv9mSIREaea3PxS66D28iFa0E0e2"];
-const $=id=>document.getElementById(id);
-let session=null, previewData=null;
-function showStatus(s){$("status").textContent=s;}
-function apiError(j,status){return j?.error?.message||j?.error?.errors?.[0]?.message||("HTTP "+status);}
-async function identityPost(endpoint,body){
- const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);
- try{
-  const r=await fetch("https://identitytoolkit.googleapis.com/v1/"+endpoint+"?key="+encodeURIComponent(API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl.signal,cache:"no-store"});
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(apiError(j,r.status));
-  return j;
- }catch(e){if(e.name==="AbortError")throw new Error("Identity Toolkit timed out after 20 seconds.");throw e;}
- finally{clearTimeout(timer);}
-}
-async function validToken(){
- if(!session)throw new Error("Administrator is not signed in.");
- if(Date.now()<session.expiresAt-60000)return session.idToken;
- const j=await identityPost("accounts:lookup",{idToken:session.idToken}).catch(async()=>{
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);
-  try{const r=await fetch("https://securetoken.googleapis.com/v1/token?key="+encodeURIComponent(API_KEY),{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(session.refreshToken),signal:ctl.signal,cache:"no-store"});const x=await r.json().catch(()=>({}));if(!r.ok)throw new Error(apiError(x,r.status));session.idToken=x.id_token;session.refreshToken=x.refresh_token||session.refreshToken;session.expiresAt=Date.now()+(Number(x.expires_in)||3600)*1000;return session.idToken;}finally{clearTimeout(timer);}
- });
- return session.idToken;
-}
-async function dbRequest(path,method="GET",value){
- const token=await validToken();
- const url=DB_URL+"/"+path.split("/").map(encodeURIComponent).join("/")+".json?auth="+encodeURIComponent(token);
- const opts={method,headers:{"Content-Type":"application/json"},cache:"no-store"};
- if(method!=="GET")opts.body=JSON.stringify(value);
- const r=await fetch(url,opts),txt=await r.text();let data=null;try{data=txt?JSON.parse(txt):null}catch{}
- if(!r.ok)throw new Error("Database "+method+" "+path+": "+(data?.error||txt||("HTTP "+r.status)));
- return data;
-}
-$("login").onclick=async()=>{
- const b=$("login");b.disabled=true;$("preview").disabled=true;$("migrate").disabled=true;session=null;previewData=null;
- showStatus("Signing in directly with Firebase Identity Toolkit REST API…");
- try{
-  const j=await identityPost("accounts:signInWithPassword",{email:$("email").value.trim(),password:$("password").value,returnSecureToken:true});
-  if(!j.localId||!j.idToken||!j.refreshToken)throw new Error("Firebase returned an incomplete sign-in response.");
-  if(!ADMINS.includes(j.localId))throw new Error("Signed in, but UID "+j.localId+" is not on the administrator allowlist.");
-  session={uid:j.localId,idToken:j.idToken,refreshToken:j.refreshToken,expiresAt:Date.now()+(Number(j.expiresIn)||3600)*1000};
-  showStatus("ADMINISTRATOR VERIFIED\nUID: "+session.uid+"\nAuthenticated through Identity Toolkit REST. No database data has been changed.");
-  $("preview").disabled=false;
- }catch(e){showStatus("SIGN-IN FAILED\n"+(e.message||String(e))+"\nNo migration was run.");}
- finally{b.disabled=false;}
-};
-$("testApi").onclick=async()=>{
- const b=$("testApi"),o=$("apiResult");b.disabled=true;o.textContent="Checking Identity Toolkit…";
- try{const j=await identityPost("accounts:signInWithPassword",{});o.textContent="Unexpected response: "+JSON.stringify(j);}
- catch(e){o.textContent="API TEST RESULT\n"+e.message+"\nA Firebase validation response (for example EMAIL_NOT_FOUND or MISSING_EMAIL) confirms the endpoint responded. A timeout indicates a network/API path problem.";}
- finally{b.disabled=false;}
-};
-$("preview").onclick=async()=>{
- const b=$("preview");b.disabled=true;$("migrate").disabled=true;showStatus("Reading source records for preview…");
- try{
-  const [site,guards,roster]=await Promise.all([
-   dbRequest("operations/sites/"+SITE),
-   dbRequest("operations/guards"),
-   dbRequest("operations/roster")
-  ]);
-  if(!site)throw new Error("Source site not found at /operations/sites/"+SITE);
-  const rosterMap=roster||{};
-  const siteRoster=Object.fromEntries(Object.entries(rosterMap).filter(([id,r])=>r&&r.siteId===SITE));
-  const guardIds=new Set(Object.values(siteRoster).map(r=>r.guardId).filter(Boolean));
-  const siteGuards=Object.fromEntries(Object.entries(guards||{}).filter(([id])=>guardIds.has(id)));
-  previewData={site,siteRoster,siteGuards};
-  showStatus("ADMINISTRATOR VERIFIED\nUID: "+session.uid+"\nSOURCE PREVIEW READY\nSite record: found\nRoster entries for this site: "+Object.keys(siteRoster).length+"\nLinked guard records: "+Object.keys(siteGuards).length+"\nNo data has been changed. Review the counts, then tap Run safe migration.");
-  $("migrate").disabled=false;
- }catch(e){showStatus("PREVIEW FAILED\n"+e.message+"\nNo data has been changed.");}
- finally{b.disabled=false;}
-};
-async function copyIfMissing(path,value){
- const current=await dbRequest(path);
- if(current!==null){showStatus($("status").textContent+"\nSKIPPED (already exists): "+path);return;}
- await dbRequest(path,"PUT",value);
- showStatus($("status").textContent+"\nCOPIED: "+path);
-}
-$("migrate").onclick=async()=>{
- const b=$("migrate");b.disabled=true;
- try{
-  if(!session||!ADMINS.includes(session.uid)||!previewData)throw new Error("Administrator session or source preview is missing. Sign in and preview again.");
-  showStatus($("status").textContent+"\nMigration started…");
-  await copyIfMissing("secureOperations/siteDirectory/"+SITE,{...previewData.site,id:SITE});
-  const base="secureOperations/sites/"+SITE+"/";
-  for(const [key,value] of Object.entries({...previewData.site,id:SITE}))await copyIfMissing(base+"profile/"+key,value);
-  for(const [id,value] of Object.entries(previewData.siteGuards))await copyIfMissing(base+"guardDirectory/"+id,value);
-  for(const [id,value] of Object.entries(previewData.siteRoster))await copyIfMissing(base+"roster/"+id,value);
-  showStatus($("status").textContent+"\nMIGRATION FINISHED. Original /operations data was not modified.");
- }catch(e){showStatus($("status").textContent+"\nMIGRATION STOPPED: "+e.message+"\nExisting copied records were preserved; preview and retry if appropriate.");}
- finally{b.disabled=false;}
-};
-</script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script>
-firebase.initializeApp({apiKey:"AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk",authDomain:"utb-business-hub.firebaseapp.com",databaseURL:"https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"utb-business-hub",appId:"1:571734812380:web:3310a0f4700f68a7a93619"});
-const auth=firebase.auth(),db=firebase.database(),SITE="-P8L88CgkZiLvB8a0GTB",ADMINS=["zWeFwlDvKIYwh44RfyEaNfpaRZ93","Tv9mSIREaea3PxS66D28iFa0E0e2"];
-const $=id=>document.getElementById(id),log=s=>{$("status").textContent+=s+"\n"};
-$("login").onclick=async()=>{const b=$("login");b.disabled=true;$("migrate").disabled=true;$("status").textContent="Connecting to Firebase…";try{const task=auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error("TIMEOUT: Firebase Authentication did not respond within 20 seconds.")),20000));const c=await Promise.race([task,timeout]);if(!ADMINS.includes(c.user.uid)){await auth.signOut();throw Error("Signed in, but this UID is not authorised: "+c.user.uid);} $("migrate").disabled=false;$("status").textContent="ADMINISTRATOR VERIFIED\nUID: "+c.user.uid+"\nSign-in succeeded. No data has been changed."; }catch(e){$("status").textContent="SIGN-IN FAILED\nCode: "+(e.code||"none")+"\nDetails: "+(e.message||String(e))+"\nNo migration was run.";console.error(e);}finally{b.disabled=false;}};
-$("testApi").onclick=async()=>{const b=$("testApi"),o=$("apiResult");b.disabled=true;o.textContent="Contacting Firebase Identity Toolkit…";const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);try{const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+encodeURIComponent("AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk"),{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",signal:ctl.signal,cache:"no-store"});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={}}o.textContent="HTTP "+r.status+"\\nFirebase response: "+(j.error?.message||j.error?.status||t.slice(0,300)||"empty response");}catch(e){o.textContent=(e.name==="AbortError"?"TIMEOUT after 15 seconds":"NETWORK ERROR: "+e.message)+"\\nNo credentials sent. No data changed.";}finally{clearTimeout(timer);b.disabled=false;}};
-async function copyIfMissing(path,value){const ref=db.ref(path),snap=await ref.once("value");if(snap.exists()){log("SKIPPED (already exists): "+path);return;}await ref.set(value);log("COPIED: "+path);}
-$("migrate").onclick=async()=>{const b=$("migrate");b.disabled=true;try{
-const u=auth.currentUser;if(!u||!ADMINS.includes(u.uid))throw Error("Administrator session missing.");
-log("Reading original operations records…");
-const [site,guards,roster]=await Promise.all(["sites/"+SITE,"guards","roster"].map(async p=>(await db.ref("operations/"+p).once("value")).val()));
-if(!site)throw Error("Source site not found at operations/sites/"+SITE);
-const guardMap=guards||{},rosterMap=roster||{};
-const siteRoster=Object.fromEntries(Object.entries(rosterMap).filter(([id,r])=>r&&r.siteId===SITE));
-const usedGuardIds=new Set(Object.values(siteRoster).map(r=>r.guardId).filter(Boolean));
-const siteGuards=Object.fromEntries(Object.entries(guardMap).filter(([id,g])=>usedGuardIds.has(id)));
-log("Source verified. Roster entries: "+Object.keys(siteRoster).length+"; linked guards: "+Object.keys(siteGuards).length);
-await copyIfMissing("secureOperations/siteDirectory/"+SITE,{...site,id:SITE});
-const base="secureOperations/sites/"+SITE+"/";
-for(const [key,value] of Object.entries({...site,id:SITE}))await copyIfMissing(base+"profile/"+key,value);
-for(const [id,value] of Object.entries(siteGuards))await copyIfMissing(base+"guardDirectory/"+id,value);
-for(const [id,value] of Object.entries(siteRoster))await copyIfMissing(base+"roster/"+id,value);
-log("MIGRATION FINISHED. Original /operations data was not modified.");
-}catch(e){log("MIGRATION STOPPED: "+(e.message||e.code));log("You may safely retry: records already copied will be skipped.");}finally{b.disabled=false;}};
+const API_KEY="AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk",DB_URL="https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app",SITE="-P8L88CgkZiLvB8a0GTB",ADMINS=["zWeFwlDvKIYwh44RfyEaNfpaRZ93","Tv9mSIREaea3PxS66D28iFa0E0e2"];
+const $=id=>document.getElementById(id);let session=null,previewData=null;
+function status(s){$("status").textContent=s;}
+async function identity(endpoint,body){const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);try{const r=await fetch("https://identitytoolkit.googleapis.com/v1/"+endpoint+"?key="+encodeURIComponent(API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl.signal,cache:"no-store"});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error?.message||"Identity Toolkit HTTP "+r.status);return j;}catch(e){if(e.name==="AbortError")throw new Error("Identity Toolkit timed out after 20 seconds.");throw e;}finally{clearTimeout(timer);}}
+async function token(){if(!session)throw Error("Administrator session missing.");if(Date.now()<session.expiresAt-60000)return session.idToken;const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);try{const r=await fetch("https://securetoken.googleapis.com/v1/token?key="+encodeURIComponent(API_KEY),{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(session.refreshToken),signal:ctl.signal,cache:"no-store"});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error?.message||"Token refresh HTTP "+r.status);session.idToken=j.id_token;session.refreshToken=j.refresh_token||session.refreshToken;session.expiresAt=Date.now()+(Number(j.expires_in)||3600)*1000;return session.idToken;}finally{clearTimeout(timer);}}
+async function db(path,method="GET",value){const t=await token(),url=DB_URL+"/"+path.split("/").map(encodeURIComponent).join("/")+".json?auth="+encodeURIComponent(t),opts={method,headers:{"Content-Type":"application/json"},cache:"no-store"};if(method!=="GET")opts.body=JSON.stringify(value);const r=await fetch(url,opts),raw=await r.text();let j=null;try{j=raw?JSON.parse(raw):null}catch{}if(!r.ok)throw Error("Realtime Database "+method+" "+path+": "+(j?.error||raw||r.status));return j;}
+$("login").onclick=async()=>{const b=$("login");b.disabled=true;$("preview").disabled=true;$("migrate").disabled=true;session=null;previewData=null;status("Signing in directly through Identity Toolkit REST…");try{const j=await identity("accounts:signInWithPassword",{email:$("email").value.trim(),password:$("password").value,returnSecureToken:true});if(!j.localId||!j.idToken||!j.refreshToken)throw Error("Incomplete sign-in response.");if(!ADMINS.includes(j.localId))throw Error("Authenticated UID is not an authorised administrator: "+j.localId);session={uid:j.localId,idToken:j.idToken,refreshToken:j.refreshToken,expiresAt:Date.now()+(Number(j.expiresIn)||3600)*1000};status("ADMINISTRATOR VERIFIED\nUID: "+session.uid+"\nREST authentication succeeded. No database data has been changed.");$("preview").disabled=false;}catch(e){status("SIGN-IN FAILED\n"+e.message+"\nNo migration was run.");}finally{b.disabled=false;}};
+$("testApi").onclick=async()=>{const b=$("testApi"),o=$("apiResult");b.disabled=true;o.textContent="Contacting Identity Toolkit…";try{await identity("accounts:signInWithPassword",{});o.textContent="Unexpected success response.";}catch(e){o.textContent="API response: "+e.message+"\nA Firebase validation error confirms the endpoint responded.";}finally{b.disabled=false;}};
+$("preview").onclick=async()=>{const b=$("preview");b.disabled=true;$("migrate").disabled=true;status("Reading source records…");try{const [site,guards,roster]=await Promise.all([db("operations/sites/"+SITE),db("operations/guards"),db("operations/roster")]);if(!site)throw Error("Source site not found at operations/sites/"+SITE);const siteRoster=Object.fromEntries(Object.entries(roster||{}).filter(([id,r])=>r&&r.siteId===SITE));const guardIds=new Set(Object.values(siteRoster).map(r=>r.guardId).filter(Boolean));const siteGuards=Object.fromEntries(Object.entries(guards||{}).filter(([id])=>guardIds.has(id)));previewData={site,siteRoster,siteGuards};status("ADMINISTRATOR VERIFIED\nUID: "+session.uid+"\nSOURCE PREVIEW READY\nSite record: found\nRoster entries: "+Object.keys(siteRoster).length+"\nLinked guard records: "+Object.keys(siteGuards).length+"\nNo data has been changed. Review these counts before migration.");$("migrate").disabled=false;}catch(e){status("PREVIEW FAILED\n"+e.message+"\nNo data has been changed.");}finally{b.disabled=false;}};
+async function copyIfMissing(path,value){const current=await db(path);if(current!==null){status($("status").textContent+"\nSKIPPED (already exists): "+path);return;}await db(path,"PUT",value);status($("status").textContent+"\nCOPIED: "+path);}
+$("migrate").onclick=async()=>{const b=$("migrate");b.disabled=true;try{if(!session||!ADMINS.includes(session.uid)||!previewData)throw Error("Sign in and run source preview first.");status($("status").textContent+"\nMigration started…");await copyIfMissing("secureOperations/siteDirectory/"+SITE,{...previewData.site,id:SITE});const base="secureOperations/sites/"+SITE+"/";for(const [k,v] of Object.entries({...previewData.site,id:SITE}))await copyIfMissing(base+"profile/"+k,v);for(const [id,v] of Object.entries(previewData.siteGuards))await copyIfMissing(base+"guardDirectory/"+id,v);for(const [id,v] of Object.entries(previewData.siteRoster))await copyIfMissing(base+"roster/"+id,v);status($("status").textContent+"\nMIGRATION FINISHED. Original /operations data was not modified.");}catch(e){status($("status").textContent+"\nMIGRATION STOPPED: "+e.message+"\nNo source records were modified.");}finally{b.disabled=false;}};
 </script></body></html>
