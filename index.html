@@ -63,8 +63,15 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 <section id="app" class="hidden">
 <div class="row"><div class="muted" id="userLabel"></div><button class="secondary" onclick="signOut()">Sign out</button></div>
 <nav id="tabs">
-<button class="active" data-tab="dashboard">Overview</button><button data-tab="sites">Sites</button><button data-tab="guards">Guards</button><button data-tab="roster">Roster</button><button data-tab="attendance">Attendance</button><button data-tab="incidents">Incidents</button>
+<button class="active" data-tab="dashboard">Overview</button><button data-tab="sites">Sites</button><button data-tab="guards">Guards</button><button data-tab="supervisors">Supervisors</button><button data-tab="roster">Roster</button><button data-tab="attendance">Attendance</button><button data-tab="incidents">Incidents</button>
 </nav>
+<div id="supervisors" class="pane hidden">
+<div class="card"><h2>Supervisor management & site access</h2>
+<p class="muted">Assign supervisors to active sites. Saving also publishes the site profile, roster and deployed guard directory to the secure supervisor data area. Existing legacy records are preserved.</p>
+<div class="formgrid"><div><label>Supervisor account</label><select id="supervisorSelect"><option value="">Loading supervisor accounts…</option></select></div><div><label>Site to assign</label><select id="supervisorSiteSelect"><option value="">Choose site</option></select></div></div>
+<div class="actions"><button class="primary" id="assignSupervisorBtn" type="button">Assign site & sync secure data</button><button class="secondary" id="refreshSupervisorsBtn" type="button">Refresh list</button></div>
+<div id="supervisorMsg" class="notice" style="margin-top:12px">Choose a supervisor and site, then assign. This does not change other site assignments.</div>
+</div><div class="card"><h3>Current supervisor assignments</h3><div id="supervisorList" class="muted">Loading…</div></div></div>
 <div id="dashboard" class="pane">
 <div class="card"><h2>Operations overview</h2><div class="grid">
 <div class="stat"><strong id="nSites">0</strong><span>Active sites</span></div><div class="stat"><strong id="nGuards">0</strong><span>Active guards</span></div><div class="stat"><strong id="nRoster">0</strong><span>Roster entries</span></div><div class="stat"><strong id="nIncidents">0</strong><span>Incident reports</span></div></div></div>
@@ -93,7 +100,7 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 <div><label>Reported by</label><input id="incidentBy"></div><div><label>Incident category</label><select id="incidentType"><option>Security breach</option><option>Access control</option><option>Property damage</option><option>Medical emergency</option><option>Fire / safety</option><option>Other</option></select></div>
 </div><label>Incident details *</label><textarea id="incidentDetails"></textarea><label>Action taken / escalation</label><textarea id="incidentAction"></textarea><div class="actions"><button class="primary" onclick="addIncident()">Submit incident</button></div></div><div class="card"><h3>Incident log</h3><div id="incidentList"></div></div></div>
 </section>
-<footer class="muted small" style="padding:18px 4px">UTB Operations Hub v1.2.9 • Team access is controlled by your Firebase database rules. Keep guard identity documents and sensitive personal data out of free-text notes.</footer>
+<footer class="muted small" style="padding:18px 4px">UTB Operations Hub v1.3.0 • Team access is controlled by your Firebase database rules. Keep guard identity documents and sensitive personal data out of free-text notes.</footer>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -157,6 +164,47 @@ function addAttendance(){let id=$('attRoster').value,r=records.roster.find(x=>x.
 function addIncident(){let details=$('incidentDetails').value.trim(),siteId=$('incidentSite').value;if(!details||!siteId)return alert('Select a site and enter incident details.');let s=records.sites.find(x=>x.id===siteId);saveRecord('incidents',{when:$('incidentWhen').value,siteName:s?.name||'',siteId,reportedBy:$('incidentBy').value,type:$('incidentType').value,details,action:$('incidentAction').value,status:'Open'}).then(()=>{$('incidentDetails').value='';$('incidentAction').value=''})}
 function opts(el,items,placeholder,selected){let old=el.value;el.innerHTML='<option value="">'+placeholder+'</option>'+items.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.name)+'</option>').join('');if(selected)el.value=selected;else if(items.some(x=>x.id===old))el.value=old}
 function list(id,items,fn){$(id).innerHTML=items.length?items.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(x=>fn(x)).join(''):'<div class="empty">No records yet.</div>'}
+
+let supervisorProfiles={};
+async function loadSupervisorManager(){
+ const msg=$('supervisorMsg'); msg.className='notice'; msg.textContent='Loading supervisor accounts and sites…';
+ try{
+  const [accessSnap,siteSnap]=await Promise.all([db.ref('access').once('value'),rootRef.child('sites').once('value')]);
+  const access=accessSnap.val()||{}, sites=siteSnap.val()||{};
+  supervisorProfiles=Object.fromEntries(Object.entries(access).filter(([uid,p])=>p&&p.role==='supervisor').map(([uid,p])=>[uid,p]));
+  const su=$('supervisorSelect'), si=$('supervisorSiteSelect');
+  su.innerHTML='<option value="">Choose supervisor</option>'+Object.entries(supervisorProfiles).map(([uid,p])=>'<option value="'+safe(uid)+'">'+safe((p.name||p.email||p.displayName||uid)+' — '+uid.slice(0,8))+'</option>').join('');
+  si.innerHTML='<option value="">Choose site</option>'+Object.entries(sites).map(([id,s])=>'<option value="'+safe(id)+'">'+safe((s.name||s.siteName||'Unnamed site')+' — '+id)+'</option>').join('');
+  $('supervisorList').innerHTML=Object.entries(supervisorProfiles).length?Object.entries(supervisorProfiles).map(([uid,p])=>{
+   const assigned=Object.keys(p.assignedSites||{}).filter(id=>p.assignedSites[id]===true);
+   const labels=assigned.map(id=>(sites[id]?.name||sites[id]?.siteName||id));
+   return '<div class="item"><b>'+safe(p.name||p.email||uid)+'</b><div class="meta">'+safe(p.email||'')+' · '+safe(uid)+'</div><div class="meta">Assigned sites: '+safe(labels.join(', ')||'None')+'</div></div>';
+  }).join(''):'<div class="empty">No supervisor access profiles found under /access.</div>';
+  msg.className='notice ok';msg.textContent='Loaded '+Object.keys(supervisorProfiles).length+' supervisor account(s) and '+Object.keys(sites).length+' site(s).';
+ }catch(e){msg.className='notice';msg.textContent='Could not load supervisor data: '+(e.message||e)}
+}
+async function assignSupervisorSite(){
+ const uid=$('supervisorSelect').value, sid=$('supervisorSiteSelect').value, msg=$('supervisorMsg'), btn=$('assignSupervisorBtn');
+ if(!uid||!sid){msg.className='notice';msg.textContent='Select both a supervisor and a site.';return}
+ const p=supervisorProfiles[uid]; if(!p||p.role!=='supervisor'||p.active!==true){msg.className='notice';msg.textContent='The selected account is not an active supervisor. Check /access profile role and active status.';return}
+ const site=records.sites.find(x=>x.id===sid); if(!site){msg.className='notice';msg.textContent='Site not found in /operations/sites. Refresh and try again.';return}
+ btn.disabled=true;btn.textContent='Assigning & syncing…';msg.className='notice';msg.textContent='Saving access and synchronising site records. Do not close this page…';
+ try{
+  const assigned={...(p.assignedSites||{}),[sid]:true};
+  await db.ref('access/'+uid+'/assignedSites').set(assigned);
+  const siteData={...site,id:sid};
+  await db.ref('secureOperations/siteDirectory/'+sid).update(siteData);
+  await db.ref('secureOperations/sites/'+sid+'/profile').update(siteData);
+  const siteRoster=records.roster.filter(r=>r.siteId===sid);
+  const guardIds=[...new Set(siteRoster.map(r=>r.guardId).filter(Boolean))];
+  for(const r of siteRoster){await db.ref('secureOperations/sites/'+sid+'/roster/'+r.id).update({...r,id:r.id,siteId:sid})}
+  let copied=0;
+  for(const gid of guardIds){const g=records.guards.find(x=>x.id===gid);if(g){await db.ref('secureOperations/sites/'+sid+'/guardDirectory/'+gid).update({...g,id:gid});copied++}}
+  await loadSupervisorManager();
+  msg.className='notice ok';msg.textContent='SUCCESS: site assigned to '+(p.email||uid)+'. Secure site profile synced; '+siteRoster.length+' roster record(s) and '+copied+' deployed guard record(s) copied. Other site assignments and all legacy records were preserved.';
+ }catch(e){msg.className='notice';msg.textContent='Assignment/sync stopped: '+(e.message||e)+'. Check Firebase Rules permissions. The assignment may have saved before a later sync step failed; refresh to verify.'}
+ finally{btn.disabled=false;btn.textContent='Assign site & sync secure data'}
+}
 function render(){ $('nSites').textContent=records.sites.filter(x=>x.status==='Active').length;$('nGuards').textContent=records.guards.filter(x=>x.status==='Active').length;$('nRoster').textContent=records.roster.length;$('nIncidents').textContent=records.incidents.length;
 opts($('rosterSite'),records.sites.filter(x=>x.status==='Active'),'Choose site');opts($('incidentSite'),records.sites,'Choose site');opts($('rosterGuard'),records.guards.filter(x=>x.status==='Active'),'Choose guard');
 $('attRoster').innerHTML='<option value="">Choose roster assignment</option>'+records.roster.filter(x=>x.date===$('attDate').value).map(x=>'<option value="'+safe(x.id)+'">'+safe(x.siteName+' • '+x.guardName+' • '+x.shift)+'</option>').join('');
@@ -167,8 +215,11 @@ list('attendanceList',records.attendance,x=>`<div class="item"><div class="row">
 list('incidentList',records.incidents,x=>`<div class="item"><div class="row"><b>${safe(x.type)} — ${safe(x.siteName)}</b><button class="danger" onclick="removeRecord('incidents','${x.id}')">Delete</button></div><div class="meta">${safe(x.when)} • Reported by ${safe(x.reportedBy)} • ${safe(x.status)}</div><div>${safe(x.details)}</div><div class="meta">Action: ${safe(x.action)}</div></div>`);
 let todays=records.roster.filter(x=>x.date===today());$('todayRoster').innerHTML=todays.length?todays.map(x=>`<div class="item"><b>${safe(x.shift)}</b> — ${safe(x.siteName)} — ${safe(x.guardName)}</div>`).join(''):'No deployment recorded for today.';
 }
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.pane').forEach(x=>x.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden')}));
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.pane').forEach(x=>x.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden');if(b.dataset.tab==='supervisors')loadSupervisorManager()}));
 $('attDate').addEventListener('change',render);
+$('refreshSupervisorsBtn').addEventListener('click',loadSupervisorManager);
+$('assignSupervisorBtn').addEventListener('click',assignSupervisorSite);
+
 loadConfigFields();if(cfg())initFirebase();else showSetup();
 $('teamSignInBtn').addEventListener('click',function(){window.utbSignIn().catch(e=>{$('loginMsg').textContent='Sign-in could not start: '+(e.message||e);$('connection').textContent='Connection error';});});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
