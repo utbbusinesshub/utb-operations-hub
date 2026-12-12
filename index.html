@@ -46,7 +46,7 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 </section>
 <section id="login" class="card">
 <h2>Team sign-in</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password">
-<div class="actions"><button class="primary" onclick="window.utbSignIn()">Sign in</button><button class="secondary" onclick="showSetup()">Database settings</button></div><p id="loginMsg" class="muted"></p>
+<div class="actions"><button class="primary" id="teamSignInBtn" type="button">Sign in</button><button class="secondary" onclick="showSetup()">Database settings</button></div><p id="loginMsg" class="muted"></p>
 </section>
 <section id="app" class="hidden">
 <div class="row"><div class="muted" id="userLabel"></div><button class="secondary" onclick="signOut()">Sign out</button></div>
@@ -104,7 +104,7 @@ window.utbSignIn = async function(){
   msg.textContent='';
   if(!email||!password){msg.textContent='Enter your email and password.';return;}
   if(!window.firebase){msg.textContent='Firebase could not load. Check your internet connection, then refresh the page.';return;}
-  if(!auth){msg.textContent='Firebase is not ready yet. Refresh the page and try again.';return;}
+  if(!auth){msg.textContent='Connecting to Firebase…'; await initFirebase(); if(!auth) throw new Error('Firebase did not initialize. Check that Firebase SDK scripts are reachable and reload the page.');}
   btn.disabled=true; btn.textContent='Signing in…';
   try {
     await withTimeout(auth.signInWithEmailAndPassword(email,password),20000,'Firebase sign-in');
@@ -158,6 +158,7 @@ let todays=records.roster.filter(x=>x.date===today());$('todayRoster').innerHTML
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.pane').forEach(x=>x.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden')}));
 $('attDate').addEventListener('change',render);
 loadConfigFields();if(cfg())initFirebase();else showSetup();
+$('teamSignInBtn').addEventListener('click',function(){window.utbSignIn().catch(e=>{$('loginMsg').textContent='Sign-in could not start: '+(e.message||e);$('connection').textContent='Connection error';});});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body></html>
