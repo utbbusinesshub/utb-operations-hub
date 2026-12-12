@@ -166,6 +166,8 @@ function opts(el,items,placeholder,selected){let old=el.value;el.innerHTML='<opt
 function list(id,items,fn){$(id).innerHTML=items.length?items.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(x=>fn(x)).join(''):'<div class="empty">No records yet.</div>'}
 
 let supervisorProfiles={};
+const knownSupervisorEmails={'3ysEkLWmzHePVkexqDQI7ZNl8hJ3':'raymondrajlrx1@gmail.com'};
+const supervisorEmail=(uid,p)=>p.email||knownSupervisorEmails[uid]||p.name||uid;
 async function loadSupervisorManager(){
  const msg=$('supervisorMsg'); msg.className='notice'; msg.textContent='Loading supervisor accounts and sites…';
  try{
@@ -173,12 +175,12 @@ async function loadSupervisorManager(){
   const access=accessSnap.val()||{}, sites=siteSnap.val()||{};
   supervisorProfiles=Object.fromEntries(Object.entries(access).filter(([uid,p])=>p&&p.role==='supervisor').map(([uid,p])=>[uid,p]));
   const su=$('supervisorSelect'), si=$('supervisorSiteSelect');
-  su.innerHTML='<option value="">Choose supervisor</option>'+Object.entries(supervisorProfiles).map(([uid,p])=>'<option value="'+safe(uid)+'">'+safe((p.name||p.email||p.displayName||uid)+' — '+uid.slice(0,8))+'</option>').join('');
+  su.innerHTML='<option value="">Choose supervisor</option>'+Object.entries(supervisorProfiles).map(([uid,p])=>'<option value="'+safe(uid)+'">'+safe((supervisorEmail(uid,p))+' — '+uid.slice(0,8))+'</option>').join('');
   si.innerHTML='<option value="">Choose site</option>'+Object.entries(sites).map(([id,s])=>'<option value="'+safe(id)+'">'+safe((s.name||s.siteName||'Unnamed site')+' — '+id)+'</option>').join('');
   $('supervisorList').innerHTML=Object.entries(supervisorProfiles).length?Object.entries(supervisorProfiles).map(([uid,p])=>{
    const assigned=Object.keys(p.assignedSites||{}).filter(id=>p.assignedSites[id]===true);
    const labels=assigned.map(id=>(sites[id]?.name||sites[id]?.siteName||id));
-   return '<div class="item"><b>'+safe(p.name||p.email||uid)+'</b><div class="meta">'+safe(p.email||'')+' · '+safe(uid)+'</div><div class="meta">Assigned sites: '+safe(labels.join(', ')||'None')+'</div></div>';
+   return '<div class="item"><b>'+safe(supervisorEmail(uid,p))+'</b><div class="meta">'+safe(supervisorEmail(uid,p))+' · '+safe(uid)+'</div><div class="meta">Assigned sites: '+safe(labels.join(', ')||'None')+'</div></div>';
   }).join(''):'<div class="empty">No supervisor access profiles found under /access.</div>';
   msg.className='notice ok';msg.textContent='Loaded '+Object.keys(supervisorProfiles).length+' supervisor account(s) and '+Object.keys(sites).length+' site(s).';
  }catch(e){msg.className='notice';msg.textContent='Could not load supervisor data: '+(e.message||e)}
