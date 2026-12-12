@@ -31,20 +31,20 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 <body>
 <header><div class="row"><div><b>UTB OPERATIONS HUB</b><div class="sub">Site • Guard • Deployment • Attendance • Incidents</div></div><span id="connection" class="badge">Not connected</span></div></header>
 <div class="wrap">
-<section id="setup" class="card">
+<section id="setup" class="card hidden">
 <h2>Connect your company database</h2>
 <div class="notice">Enter the Firebase Web App settings from your existing <b>utb-business-hub</b> project. These settings identify the project; your password is never stored here. Do not enter a service-account key.</div>
 <div class="formgrid">
-<div><label>API Key</label><input id="apiKey" autocomplete="off"></div>
-<div><label>Auth Domain</label><input id="authDomain" placeholder="your-project.firebaseapp.com"></div>
-<div><label>Database URL</label><input id="databaseURL" placeholder="https://...firebasedatabase.app"></div>
-<div><label>Project ID</label><input id="projectId" placeholder="your-project-id"></div>
-<div><label>App ID</label><input id="appId" autocomplete="off"></div>
+<div><label>API Key</label><input id="apiKey" autocomplete="off" value="AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk"></div>
+<div><label>Auth Domain</label><input id="authDomain" placeholder="your-project.firebaseapp.com" value="utb-business-hub.firebaseapp.com"></div>
+<div><label>Database URL</label><input id="databaseURL" placeholder="https://...firebasedatabase.app" value="https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
+<div><label>Project ID</label><input id="projectId" placeholder="your-project-id" value="utb-business-hub"></div>
+<div><label>App ID</label><input id="appId" autocomplete="off" value="1:571734812380:web:3310a0f4700f68a7a93619"></div>
 </div>
 <div class="actions"><button class="primary" onclick="saveConfig()">Save settings and load sign-in</button></div>
 <p class="muted">Find these values in Firebase Console → Project settings → General → Your apps → SDK setup and configuration.</p>
 </section>
-<section id="login" class="card hidden">
+<section id="login" class="card">
 <h2>Team sign-in</h2><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password">
 <div class="actions"><button class="primary" onclick="window.utbSignIn()">Sign in</button><button class="secondary" onclick="showSetup()">Database settings</button></div><p id="loginMsg" class="muted"></p>
 </section>
@@ -81,7 +81,7 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 <div><label>Reported by</label><input id="incidentBy"></div><div><label>Incident category</label><select id="incidentType"><option>Security breach</option><option>Access control</option><option>Property damage</option><option>Medical emergency</option><option>Fire / safety</option><option>Other</option></select></div>
 </div><label>Incident details *</label><textarea id="incidentDetails"></textarea><label>Action taken / escalation</label><textarea id="incidentAction"></textarea><div class="actions"><button class="primary" onclick="addIncident()">Submit incident</button></div></div><div class="card"><h3>Incident log</h3><div id="incidentList"></div></div></div>
 </section>
-<footer class="muted small" style="padding:18px 4px">UTB Operations Hub v1.2 • Team access is controlled by your Firebase database rules. Keep guard identity documents and sensitive personal data out of free-text notes.</footer>
+<footer class="muted small" style="padding:18px 4px">UTB Operations Hub v1.2.7 • Team access is controlled by your Firebase database rules. Keep guard identity documents and sensitive personal data out of free-text notes.</footer>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
