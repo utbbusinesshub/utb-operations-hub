@@ -27,10 +27,22 @@ button.danger{background:#fff0f0;color:var(--red);border:1px solid #f0caca;borde
 #login{max-width:520px;margin:22px auto}.small{font-size:12px}.empty{padding:20px;text-align:center;color:var(--muted)}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}}
 </style>
-</head>
+<style>
+.portal-switcher{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 14px;margin:12px auto;max-width:900px;background:#fff;border:1px solid #dce4ec;border-radius:12px}
+.portal-switcher a,.portal-switcher .portal-soon{display:inline-flex;align-items:center;justify-content:center;padding:10px 13px;border-radius:9px;text-decoration:none;font:650 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.portal-switcher a{background:#1e5a85;color:#fff}
+.portal-switcher a:focus{outline:3px solid #d5a84b;outline-offset:2px}
+.portal-switcher .portal-soon{background:#f1f4f7;color:#718096}
+@media(max-width:480px){.portal-switcher{gap:6px}.portal-switcher a,.portal-switcher .portal-soon{flex:1 1 45%;text-align:center;font-size:12px}}
+</style></head>
 <body>
 <header><div class="row"><div><b>UTB OPERATIONS HUB</b><div class="sub">Site • Guard • Deployment • Attendance • Incidents</div></div><span id="connection" class="badge">Not connected</span></div></header>
-<div class="wrap">
+<div class="wrap"><nav class="portal-switcher" aria-label="Choose portal">
+<a href="/utb-operations-hub/">Operations / Admin</a>
+<a href="/utb-operations-hub/guard/">Guard Portal</a>
+<a href="/utb-operations-hub/supervisor/">Supervisor Portal</a>
+<span class="portal-soon" aria-disabled="true">Security Portal · Coming soon</span>
+</nav>
 <section id="setup" class="card hidden">
 <h2>Connect your company database</h2>
 <div class="notice">Enter the Firebase Web App settings from your existing <b>utb-business-hub</b> project. These settings identify the project; your password is never stored here. Do not enter a service-account key.</div>
