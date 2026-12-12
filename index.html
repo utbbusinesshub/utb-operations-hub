@@ -92,7 +92,7 @@ let auth=null,db=null,rootRef=null,records={sites:[],guards:[],roster:[],attenda
 const today=()=>new Date().toISOString().slice(0,10);
 $('rosterDate').value=today();$('attDate').value=today();$('incidentWhen').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
 const DEFAULT_FIREBASE_CONFIG = {"apiKey":"AIzaSyAtRFsvCuUtRb_BGVLM91FCb-KMVmNDbFk","authDomain":"utb-business-hub.firebaseapp.com","databaseURL":"https://utb-business-hub-default-rtdb.asia-southeast1.firebasedatabase.app","projectId":"utb-business-hub","appId":"1:571734812380:web:3310a0f4700f68a7a93619"};
-function cfg(){return JSON.parse(localStorage.getItem('utbOpsFirebaseConfig')||'null') || DEFAULT_FIREBASE_CONFIG}
+function cfg(){try{const saved=JSON.parse(localStorage.getItem('utbOpsFirebaseConfig')||'null');if(saved&&saved.apiKey&&saved.authDomain&&saved.databaseURL&&saved.projectId&&saved.appId)return saved;}catch(e){try{localStorage.removeItem('utbOpsFirebaseConfig')}catch(_){}}return DEFAULT_FIREBASE_CONFIG}
 function showSetup(){ $('setup').classList.remove('hidden');$('login').classList.add('hidden');$('app').classList.add('hidden'); }
 function loadConfigFields(){let c=cfg();if(c)Object.keys(c).forEach(k=>{if($(k))$(k).value=c[k]})}
 function saveConfig(){let c={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),databaseURL:$('databaseURL').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim()};if(Object.values(c).some(x=>!x)){alert('Please fill in all five Firebase settings.');return}localStorage.setItem('utbOpsFirebaseConfig',JSON.stringify(c));initFirebase()}
