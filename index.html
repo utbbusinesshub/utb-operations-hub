@@ -96,7 +96,8 @@ function cfg(){return JSON.parse(localStorage.getItem('utbOpsFirebaseConfig')||'
 function showSetup(){ $('setup').classList.remove('hidden');$('login').classList.add('hidden');$('app').classList.add('hidden'); }
 function loadConfigFields(){let c=cfg();if(c)Object.keys(c).forEach(k=>{if($(k))$(k).value=c[k]})}
 function saveConfig(){let c={apiKey:$('apiKey').value.trim(),authDomain:$('authDomain').value.trim(),databaseURL:$('databaseURL').value.trim(),projectId:$('projectId').value.trim(),appId:$('appId').value.trim()};if(Object.values(c).some(x=>!x)){alert('Please fill in all five Firebase settings.');return}localStorage.setItem('utbOpsFirebaseConfig',JSON.stringify(c));initFirebase()}
-async function initFirebase(){try{let c=cfg();if(!c){showSetup();return}if(!firebase.apps.length)firebase.initializeApp(c);auth=firebase.auth();db=firebase.database();$('setup').classList.add('hidden');$('login').classList.remove('hidden');$('connection').textContent='Restoring secure session…';$('connection').style.background='#eaf1f6';await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);auth.onAuthStateChanged(async u=>{if(u){try{await openWorkspace(u)}catch(e){$('app').classList.add('hidden');$('login').classList.remove('hidden');$('loginMsg').textContent='Could not open administrator workspace: '+e.message}}else{$('app').classList.add('hidden');$('login').classList.remove('hidden');$('connection').textContent='Signed out'}})}catch(e){$('connection').textContent='Connection error';alert('Firebase setup error: '+e.message)}}
+function withTimeout(p,ms,label){return Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' timed out after '+Math.round(ms/1000)+' seconds. Check mobile data/Wi-Fi and Firebase Authentication network access.')),ms))])}
+async function initFirebase(){try{let c=cfg();if(!c){showSetup();return}if(!firebase.apps.length)firebase.initializeApp(c);auth=firebase.auth();db=firebase.database();$('setup').classList.add('hidden');$('login').classList.remove('hidden');$('connection').textContent='Restoring secure session…';$('connection').style.background='#eaf1f6';try{await withTimeout(auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL),8000,'Firebase session restore')}catch(persistErr){console.warn('Firebase persistence warning:',persistErr);$('connection').textContent='Session storage unavailable; checking sign-in…'}auth.onAuthStateChanged(async u=>{if(u){$('connection').textContent='Checking administrator access…';try{await withTimeout(openWorkspace(u),12000,'Administrator workspace load')}catch(e){$('app').classList.add('hidden');$('login').classList.remove('hidden');$('connection').textContent='Workspace error';$('loginMsg').textContent='Firebase signed in, but the admin workspace could not load: '+(e.message||e.code||e)}}else{$('app').classList.add('hidden');$('login').classList.remove('hidden');$('connection').textContent='Signed out'}} ,e=>{$('connection').textContent='Authentication error';$('loginMsg').textContent='Firebase authentication listener failed: '+(e.message||e.code||e)}})}catch(e){$('connection').textContent='Connection error';$('loginMsg').textContent='Firebase setup error: '+(e.message||e.code||e)}}
 window.utbSignIn = async function(){
   const msg=$('loginMsg'), btn=document.querySelector('#login button.primary');
   const email=$('email').value.trim(), password=$('password').value;
@@ -106,7 +107,7 @@ window.utbSignIn = async function(){
   if(!auth){msg.textContent='Firebase is not ready yet. Refresh the page and try again.';return;}
   btn.disabled=true; btn.textContent='Signing in…';
   try {
-    await auth.signInWithEmailAndPassword(email,password);
+    await withTimeout(auth.signInWithEmailAndPassword(email,password),20000,'Firebase sign-in');
   } catch(e) {
     const messages={
       'auth/invalid-email':'The email address format is invalid.',
@@ -114,6 +115,10 @@ window.utbSignIn = async function(){
       'auth/user-not-found':'No Firebase account was found for this email.',
       'auth/wrong-password':'The password is incorrect.',
       'auth/invalid-credential':'The email or password is incorrect.',
+      'auth/api-key-not-valid':'Firebase API key is invalid for this project.',
+      'auth/operation-not-allowed':'Email/password sign-in is disabled in Firebase Authentication.',
+      'auth/unauthorized-domain':'This website domain is not authorised in Firebase Authentication.',
+      'auth/network-request-failed':'Firebase could not be reached. Check your connection, VPN, DNS or browser network restrictions.',
       'auth/network-request-failed':'Network error. Check your internet connection and try again.',
       'auth/too-many-requests':'Too many attempts. Wait a while before trying again.'
     };
