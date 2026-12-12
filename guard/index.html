@@ -3,9 +3,21 @@
 <style>
 :root{--navy:#10243a;--blue:#1e5a85;--bg:#f3f6f9;--line:#dce4ec;--muted:#627487}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#182b3d;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}header{background:var(--navy);color:white;padding:20px 16px}main{max-width:620px;margin:auto;padding:16px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}h2{margin:0 0 12px}label{display:block;font-weight:650;margin:12px 0 5px}input,button{font:inherit;width:100%;padding:13px;border-radius:9px}input{border:1px solid #cbd6e0}button{border:0;background:var(--blue);color:white;font-weight:700;margin-top:12px}button:disabled{opacity:.45}.secondary{background:#eef3f7;color:#25435c;border:1px solid var(--line)}.status{padding:12px;border-radius:9px;background:#f3f7fb;white-space:pre-wrap;margin-top:12px}.error{background:#fff0f0;color:#9d2929}.success{background:#eaf7ef;color:#17633b}.muted{color:var(--muted);font-size:14px}video{width:100%;border-radius:10px;background:#111;max-height:55vh}.hidden{display:none!important}.row{display:flex;gap:8px}.row button{flex:1}
+</style><style>
+.portal-switcher{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 14px;margin:12px auto;max-width:900px;background:#fff;border:1px solid #dce4ec;border-radius:12px}
+.portal-switcher a,.portal-switcher .portal-soon{display:inline-flex;align-items:center;justify-content:center;padding:10px 13px;border-radius:9px;text-decoration:none;font:650 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.portal-switcher a{background:#1e5a85;color:#fff}
+.portal-switcher a:focus{outline:3px solid #d5a84b;outline-offset:2px}
+.portal-switcher .portal-soon{background:#f1f4f7;color:#718096}
+@media(max-width:480px){.portal-switcher{gap:6px}.portal-switcher a,.portal-switcher .portal-soon{flex:1 1 45%;text-align:center;font-size:12px}}
 </style></head><body>
 <header><b>UTB OPERATIONS HUB</b><div class="muted" style="color:#d4e0ec">Warisan Perkasa Security · Guard Check-in</div></header>
-<main>
+<main><nav class="portal-switcher" aria-label="Choose portal">
+<a href="/utb-operations-hub/">Operations / Admin</a>
+<a href="/utb-operations-hub/guard/">Guard Portal</a>
+<a href="/utb-operations-hub/supervisor/">Supervisor Portal</a>
+<span class="portal-soon" aria-disabled="true">Security Portal · Coming soon</span>
+</nav>
 <section id="login" class="card"><h2>Guard sign in</h2><p class="muted">Use your own registered guard account. Do not share your password.</p><label>Email</label><input id="email" type="email" autocomplete="username"><label>Password</label><input id="password" type="password" autocomplete="current-password"><button id="loginBtn">Sign in</button><button id="resetBtn" class="secondary" type="button">Email me a password reset link</button><div id="loginMsg" class="status hidden"></div></section>
 <section id="app" class="hidden">
 <div class="card"><div class="row"><div><h2 id="guardName">Guard</h2><div class="muted" id="guardEmail"></div></div><button class="secondary" id="logout" style="width:auto;margin:0">Sign out</button></div><div id="assigned" class="status">Loading assigned site…</div></div>
