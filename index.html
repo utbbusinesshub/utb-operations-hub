@@ -179,11 +179,30 @@ async function loadSupervisorManager(){
   si.innerHTML='<option value="">Choose site</option>'+Object.entries(sites).map(([id,s])=>'<option value="'+safe(id)+'">'+safe((s.name||s.siteName||'Unnamed site')+' — '+id)+'</option>').join('');
   $('supervisorList').innerHTML=Object.entries(supervisorProfiles).length?Object.entries(supervisorProfiles).map(([uid,p])=>{
    const assigned=Object.keys(p.assignedSites||{}).filter(id=>p.assignedSites[id]===true);
-   const labels=assigned.map(id=>(sites[id]?.name||sites[id]?.siteName||id));
-   return '<div class="item"><b>'+safe(supervisorEmail(uid,p))+'</b><div class="meta">'+safe(supervisorEmail(uid,p))+' · '+safe(uid)+'</div><div class="meta">Assigned sites: '+safe(labels.join(', ')||'None')+'</div></div>';
+   const siteRows=assigned.length?assigned.map(id=>{
+    const label=sites[id]?.name||sites[id]?.siteName||id;
+    return '<div class="row" style="margin-top:8px;gap:8px"><span class="meta">'+safe(label)+'</span><button class="danger unassignSupervisorSiteBtn" type="button" data-uid="'+safe(uid)+'" data-sid="'+safe(id)+'">Unassign site</button></div>';
+   }).join(''):'<div class="meta">Assigned sites: None</div>';
+   return '<div class="item"><b>'+safe(supervisorEmail(uid,p))+'</b><div class="meta">'+safe(supervisorEmail(uid,p))+' · '+safe(uid)+'</div><div class="meta" style="margin-top:8px"><b>Assigned sites</b></div>'+siteRows+'</div>';
   }).join(''):'<div class="empty">No supervisor access profiles found under /access.</div>';
   msg.className='notice ok';msg.textContent='Loaded '+Object.keys(supervisorProfiles).length+' supervisor account(s) and '+Object.keys(sites).length+' site(s).';
  }catch(e){msg.className='notice';msg.textContent='Could not load supervisor data: '+(e.message||e)}
+}
+async function unassignSupervisorSite(uid,sid,button){
+ const p=supervisorProfiles[uid], msg=$('supervisorMsg');
+ if(!p||p.role!=='supervisor'||p.active!==true){msg.className='notice';msg.textContent='This account is no longer an active supervisor. Refresh the list.';return}
+ if(!p.assignedSites||p.assignedSites[sid]!==true){msg.className='notice';msg.textContent='This site is not currently assigned to that supervisor. Refresh the list.';return}
+ const siteName=records.sites.find(x=>x.id===sid)?.name||sid;
+ if(!confirm('Remove '+supervisorEmail(uid,p)+' from '+siteName+'? This revokes this supervisor’s access to this site only. Other site assignments, roster entries, guard records and shared site data will be preserved.'))return;
+ button.disabled=true;button.textContent='Removing…';msg.className='notice';msg.textContent='Removing the selected site assignment…';
+ try{
+  await db.ref('access/'+uid+'/assignedSites/'+sid).remove();
+  await loadSupervisorManager();
+  msg.className='notice ok';msg.textContent='SUCCESS: '+supervisorEmail(uid,p)+' no longer has access to '+siteName+'. Other assignments and all shared operational records were preserved.';
+ }catch(e){
+  msg.className='notice';msg.textContent='Could not remove this assignment: '+(e.message||e)+'. Check Firebase Rules permissions, then refresh to verify whether the assignment remains.';
+  button.disabled=false;button.textContent='Unassign site';
+ }
 }
 async function assignSupervisorSite(){
  const uid=$('supervisorSelect').value, sid=$('supervisorSiteSelect').value, msg=$('supervisorMsg'), btn=$('assignSupervisorBtn');
@@ -221,6 +240,7 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 $('attDate').addEventListener('change',render);
 $('refreshSupervisorsBtn').addEventListener('click',loadSupervisorManager);
 $('assignSupervisorBtn').addEventListener('click',assignSupervisorSite);
+$('supervisorList').addEventListener('click',e=>{const b=e.target.closest('.unassignSupervisorSiteBtn');if(b)unassignSupervisorSite(b.dataset.uid,b.dataset.sid,b)});
 
 loadConfigFields();if(cfg())initFirebase();else showSetup();
 $('teamSignInBtn').addEventListener('click',function(){window.utbSignIn().catch(e=>{$('loginMsg').textContent='Sign-in could not start: '+(e.message||e);$('connection').textContent='Connection error';});});
